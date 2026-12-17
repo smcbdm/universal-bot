@@ -92,3 +92,15 @@ CREATE INDEX IF NOT EXISTS idx_memories_contact_created
     ON memories (contact_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_created
     ON audit_logs (created_at DESC);
+
+
+CREATE TABLE IF NOT EXISTS admin_users (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'owner' CHECK (role IN ('owner')),
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_login_at TIMESTAMPTZ
+);
