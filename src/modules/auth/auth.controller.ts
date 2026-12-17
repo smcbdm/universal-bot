@@ -10,7 +10,7 @@ export class AuthController {
 
   @Post('login')
   login(@Body() body: LoginDto, @Req() request: Request) {
-    return this.auth.login(body.email, body.password, request.ip);
+    return this.auth.login(body.email, body.password, request.ip ?? 'unknown');
   }
 
   @Get('me')
