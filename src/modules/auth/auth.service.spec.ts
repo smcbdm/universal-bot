@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DatabaseService } from '../database/database.service';
@@ -11,7 +11,7 @@ describe('AuthService', () => {
   let storedHash = '';
 
   const database = {
-    query: jest.fn(async (sql: string, values: unknown[] = []) => {
+    query: vi.fn(async (sql: string, values: unknown[] = []) => {
       if (sql.includes('SELECT id, email, password_hash, role FROM admin_users')) {
         return { rows: storedHash ? [{ id: 'owner-id', email, password_hash: storedHash, role: 'owner' }] : [] };
       }
