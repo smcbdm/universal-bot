@@ -15,8 +15,7 @@
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main.js",
     "lint": "eslint \"src/**/*.ts\"",
-    "test": "jest",
-    "test:e2e": "jest --config ./test/jest-e2e.json"
+    "test": "vitest run"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.0",
@@ -36,15 +35,12 @@
     "@nestjs/schematics": "^12.0.0",
     "@nestjs/testing": "^12.0.0",
     "@types/express": "^5.0.0",
-    "@types/jest": "^30.0.0",
     "@types/node": "^22.10.0",
     "@types/pg": "^8.11.10",
-    "jest": "^30.5.2",
     "prettier": "^3.4.2",
-    "ts-jest": "^29.4.15",
     "ts-node": "^10.9.2",
     "tsconfig-paths": "^4.2.0",
     "typescript": "^6.0.3",
-    "@jest/globals": "^30.5.2"
+    "vitest": "^5.1.2"
   }
 }
