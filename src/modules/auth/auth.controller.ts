@@ -16,6 +16,6 @@ export class AuthController {
   @Get('me')
   @UseGuards(JwtAuthGuard)
   getCurrentAdmin(@Req() request: Request) {
-    return request['admin'] as AuthenticatedAdmin;
+    return (request as Request & { admin: AuthenticatedAdmin }).admin;
   }
 }
