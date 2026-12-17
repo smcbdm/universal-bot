@@ -25,7 +25,7 @@
 | Database schema | Có schema khởi tạo; chưa chạy trên PostgreSQL thực tế. |
 | Authentication / authorization | Đã bổ sung đăng nhập chủ sở hữu, mật khẩu băm scrypt, JWT HS256 và endpoint lấy tài khoản hiện tại; chưa build/test hoặc kiểm thử bảo mật. |
 | Dependency lock | Chưa thấy `package-lock.json`; cài đặt chưa được khóa theo lockfile. |
-| Kiểm thử tự động | Đã thêm Jest config, 3 unit tests cho Authentication và GitHub Actions CI; workflow chưa có kết quả chạy xác nhận. |
+| Kiểm thử tự động | Đã thêm Vitest config, 3 unit tests cho Authentication và GitHub Actions CI; workflow chưa có kết quả chạy xác nhận. |
 
 ## Các vấn đề cần khắc phục
 
@@ -47,7 +47,7 @@ Cần tạo và commit `package-lock.json`, sau đó chuyển quy trình build/c
 
 ### P5 — Kiểm thử và triển khai
 
-CI lần đầu đã xác nhận xung đột peer dependency giữa `@nestjs/config@4` và NestJS 12. Sau khi nâng `@nestjs/config` lên 12.x và Joi lên 18, cài đặt dependencies đã thành công. Build đã thành công sau khi sửa cấu hình TypeScript 6 và kiểu dữ liệu. Unit test tiếp tục phát hiện thiếu khai báo import tường minh cho Jest globals; đang sửa và chạy lại. Các mục này phải được chạy và lưu kết quả sau khi có môi trường phù hợp.
+CI lần đầu đã xác nhận xung đột peer dependency giữa `@nestjs/config@4` và NestJS 12. Sau khi nâng `@nestjs/config` lên 12.x và Joi lên 18, cài đặt dependencies đã thành công. Build đã thành công sau khi sửa cấu hình TypeScript 6 và kiểu dữ liệu. Jest không nạp được các package ESM của NestJS 12 trong cấu hình hiện tại; đã chuyển sang Vitest và cần chạy lại CI. Các mục này phải được chạy và lưu kết quả sau khi có môi trường phù hợp.
 
 ## Kế hoạch khắc phục
 
