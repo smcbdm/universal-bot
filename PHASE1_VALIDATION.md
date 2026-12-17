@@ -24,7 +24,7 @@
 | Docker Compose | Build image và khởi chạy API/PostgreSQL/Redis thành công; smoke test readiness, đăng nhập, `/auth/me` và từ chối truy cập không token đều đạt. |
 | Database schema | Có schema khởi tạo; chưa chạy trên PostgreSQL thực tế. |
 | Authentication / authorization | Build thành công; 3/3 unit tests đạt; smoke test xác nhận login, bearer token và chặn endpoint khi thiếu token. Chưa kiểm thử bảo mật độc lập. |
-| Dependency lock | Chưa thấy `package-lock.json`; cài đặt chưa được khóa theo lockfile. |
+| Dependency lock | `package-lock.json` đã được tạo và commit tự động sau khi CI thành công; Dockerfile và CI đang chuyển sang `npm ci`. |
 | Kiểm thử tự động | Đã thêm Vitest config, 3 unit tests cho Authentication và GitHub Actions CI; workflow chưa có kết quả chạy xác nhận. |
 
 ## Các vấn đề cần khắc phục
