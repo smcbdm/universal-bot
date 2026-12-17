@@ -46,6 +46,8 @@ Còn phải thực hiện hoặc xác minh:
 
 **Trạng thái:** Chưa hoàn thành. Không xóa giai đoạn này khỏi kế hoạch cho đến khi các hạng mục còn lại được xử lý và kiểm tra.
 
+Báo cáo rà soát và kế hoạch khắc phục: [PHASE1_VALIDATION.md](./PHASE1_VALIDATION.md).
+
 ### Giai đoạn 2 — AI Core
 
 Phạm vi đã thống nhất:
