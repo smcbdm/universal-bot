@@ -47,7 +47,7 @@ Cần tạo và commit `package-lock.json`, sau đó chuyển quy trình build/c
 
 ### P5 — Kiểm thử và triển khai
 
-Chưa có kết quả build, test, khởi chạy container, áp dụng schema hoặc kiểm tra endpoint thực tế. Các mục này phải được chạy và lưu kết quả sau khi có môi trường phù hợp.
+CI lần đầu dừng ở bước cài dependencies vì `@nestjs/config@4` không nhận NestJS 12. Đã xác định hướng nâng `@nestjs/config` lên 12.x và Joi lên 18; cần chạy lại CI để xác minh cài đặt, build và test. Các mục này phải được chạy và lưu kết quả sau khi có môi trường phù hợp.
 
 ## Kế hoạch khắc phục
 
