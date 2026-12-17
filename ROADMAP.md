@@ -38,11 +38,11 @@ Phạm vi đã nêu trong kế hoạch: repository, backend, cơ sở dữ liệ
 - Thêm tài liệu kiến trúc.
 
 Còn phải thực hiện hoặc xác minh:
-- Chạy cài đặt dependencies và kiểm tra build.
-- Khởi chạy Docker Compose và kiểm tra kết nối dịch vụ.
-- Kiểm tra health endpoint và việc khởi tạo schema.
-- Hoàn thiện và kiểm tra Authentication cùng phân quyền quản trị theo phạm vi đã thống nhất.
-- Triển khai lên cloud riêng và xác minh dịch vụ hoạt động.
+- [Đã xác minh trên GitHub Actions] `npm ci` và build NestJS thành công.
+- [Đã xác minh trên GitHub Actions] Docker Compose khởi chạy API, PostgreSQL và Redis; readiness và schema hoạt động.
+- [Đã xác minh] 3/3 unit tests Authentication đạt; smoke test đăng nhập Owner, JWT, `/auth/me` và từ chối request thiếu token.
+- [Đang chờ quyết định hạ tầng] Triển khai lên cloud riêng sau khi người dùng chọn nhà cung cấp.
+- Redis queue client/BullMQ và kiểm thử bảo mật độc lập chưa thuộc phần đã nghiệm thu.
 
 **Trạng thái:** Chưa hoàn thành. Không xóa giai đoạn này khỏi kế hoạch cho đến khi các hạng mục còn lại được xử lý và kiểm tra.
 
