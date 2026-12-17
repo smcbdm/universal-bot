@@ -3,10 +3,12 @@ import {
   Logger,
   OnModuleInit,
   UnauthorizedException,
+  TooManyRequestsException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHmac, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
+import { QueryResultRow } from 'pg';
 import { DatabaseService } from '../database/database.service';
 
 const scrypt = promisify(scryptCallback);
@@ -14,7 +16,7 @@ const SCRYPT_OPTIONS = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 const DUMMY_HASH =
   'scrypt$16384$8$1$Y2hhbmdlLW1lLXNhbHQ$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 
-interface AdminRow {
+interface AdminRow extends QueryResultRow {
   id: string;
   email: string;
   password_hash: string;
@@ -24,6 +26,7 @@ interface AdminRow {
 @Injectable()
 export class AuthService implements OnModuleInit {
   private readonly logger = new Logger(AuthService.name);
+  private readonly failedLogins = new Map<string, { count: number; resetAt: number }>();
 
   constructor(
     private readonly database: DatabaseService,
@@ -66,11 +69,20 @@ export class AuthService implements OnModuleInit {
     this.logger.log('Initial owner account initialized.');
   }
 
-  async login(emailInput: string, password: string): Promise<{
+  async login(emailInput: string, password: string, clientIp: string): Promise<{
     access_token: string;
     token_type: 'Bearer';
     expires_in: number;
   }> {
+    const nowMs = Date.now();
+    for (const [ip, state] of this.failedLogins) {
+      if (state.resetAt <= nowMs) this.failedLogins.delete(ip);
+    }
+    const attempts = this.failedLogins.get(clientIp);
+    if (attempts && attempts.count >= 5 && attempts.resetAt > nowMs) {
+      throw new TooManyRequestsException('Too many login attempts. Try again later.');
+    }
+
     const email = emailInput.trim().toLowerCase();
     const result = await this.database.query<AdminRow>(
       `SELECT id, email, password_hash, role
@@ -82,8 +94,14 @@ export class AuthService implements OnModuleInit {
     const admin = result.rows[0];
     const valid = await this.verifyPassword(password, admin?.password_hash ?? DUMMY_HASH);
     if (!admin || !valid) {
+      const current = this.failedLogins.get(clientIp);
+      this.failedLogins.set(clientIp, {
+        count: current && current.resetAt > nowMs ? current.count + 1 : 1,
+        resetAt: current && current.resetAt > nowMs ? current.resetAt : nowMs + 15 * 60 * 1000,
+      });
       throw new UnauthorizedException('Email or password is incorrect');
     }
+    this.failedLogins.delete(clientIp);
 
     await this.database.query(
       'UPDATE admin_users SET last_login_at = NOW(), updated_at = NOW() WHERE id = $1',
