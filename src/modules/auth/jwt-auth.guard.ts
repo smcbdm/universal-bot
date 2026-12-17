@@ -36,6 +36,19 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('Invalid access token');
     }
 
+    let header: { alg?: string; typ?: string };
+    try {
+      header = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8')) as {
+        alg?: string;
+        typ?: string;
+      };
+    } catch {
+      throw new UnauthorizedException('Invalid access token');
+    }
+    if (header.alg !== 'HS256' || header.typ !== 'JWT') {
+      throw new UnauthorizedException('Invalid access token');
+    }
+
     const secret = this.config.getOrThrow<string>('JWT_SECRET');
     const expected = createHmac('sha256', secret)
       .update(`${parts[0]}.${parts[1]}`)
@@ -68,7 +81,7 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('Expired or invalid access token');
     }
 
-    request['admin'] = {
+    (request as Request & { admin?: AuthenticatedAdmin }).admin = {
       sub: payload.sub,
       email: payload.email,
       role: payload.role,
