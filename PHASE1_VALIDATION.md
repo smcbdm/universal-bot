@@ -6,11 +6,12 @@
 
 ## Môi trường kiểm tra hiện tại
 
-- Node.js: `v22.16.0` — có sẵn.
-- npm: `10.9.0` — có sẵn.
-- Docker Engine / Docker Compose: không có trong môi trường kiểm tra.
-- Thử clone repository qua HTTPS: thất bại vì môi trường không phân giải được `github.com`.
-- Chưa có thông tin truy cập hoặc thông số của máy chủ cloud triển khai.
+- Người dùng xác nhận chưa chọn nhà cung cấp cloud; thống nhất hoàn thiện và kiểm thử cục bộ trước.
+- Node.js: `v22.16.0` — có sẵn trong môi trường trợ lý.
+- npm: `10.9.0` — có sẵn trong môi trường trợ lý.
+- Docker Engine / Docker Compose: không có trong môi trường trợ lý.
+- Thử clone repository qua HTTPS: thất bại vì môi trường trợ lý không phân giải được `github.com`.
+- Chưa có máy chủ cloud; triển khai cloud không thuộc phạm vi kiểm thử hiện tại.
 
 ## Kết quả rà soát mã nguồn
 
@@ -20,7 +21,7 @@
 | Health endpoint | Có `GET /api/v1/health`; chỉ trả trạng thái API, không kiểm tra phụ thuộc. |
 | PostgreSQL | Có image và schema SQL; backend chưa có mã khởi tạo kết nối trong phần mã nguồn đã rà soát. |
 | Redis | Có service trong Compose; backend chưa có mã khởi tạo kết nối trong phần mã nguồn đã rà soát. |
-| Docker Compose | Có cấu hình API, PostgreSQL, Redis và healthcheck; chưa chạy được. |
+| Docker Compose | Đã sửa hostname kết nối nội bộ cho API sang `postgres` và `redis`, đồng thời yêu cầu đặt `POSTGRES_PASSWORD`; chưa chạy được để xác nhận. |
 | Database schema | Có schema khởi tạo; chưa chạy trên PostgreSQL thực tế. |
 | Authentication / authorization | Chưa thấy module hoặc cơ chế xác thực và phân quyền quản trị trong mã nguồn hiện tại. |
 | Dependency lock | Chưa thấy `package-lock.json`; cài đặt chưa được khóa theo lockfile. |
@@ -30,7 +31,7 @@
 
 ### P1 — Kết nối dịch vụ
 
-`.env.example` đặt `DATABASE_URL` và `REDIS_URL` về `localhost`. Khi API chạy bên trong Docker Compose, `localhost` trỏ về chính container API, không phải các container dịch vụ. Cần cấu hình hostname theo service Compose (ví dụ `postgres` và `redis`) cho cấu hình chạy trong container, đồng thời giữ cấu hình riêng phù hợp khi chạy API trực tiếp trên máy phát triển.
+**Đã sửa cấu hình, chưa kiểm thử runtime.** Docker Compose hiện ghi đè `DATABASE_URL` và `REDIS_URL` bên trong API container để dùng hostname `postgres` và `redis`. `.env.example` giữ URL `localhost` cho trường hợp chạy API trực tiếp trên máy phát triển. Compose yêu cầu khai báo `POSTGRES_PASSWORD` thay vì âm thầm dùng mật khẩu mặc định. Cần xác nhận bằng `docker compose config` và chạy dịch vụ.
 
 ### P2 — Backend chưa xác minh phụ thuộc
 
@@ -50,7 +51,7 @@ Chưa có kết quả build, test, khởi chạy container, áp dụng schema ho
 
 ## Kế hoạch khắc phục
 
-1. Chốt cấu hình môi trường cho hai cách chạy: API trong Docker Compose và API chạy trực tiếp trên máy phát triển; sửa `.env.example` và Compose tương ứng.
+1. [Đã sửa, chờ kiểm thử] Chốt cấu hình môi trường cho hai cách chạy: API trong Docker Compose và API chạy trực tiếp trên máy phát triển; sửa `.env.example`, Compose và README tương ứng.
 2. Bổ sung lớp cấu hình và kết nối PostgreSQL/Redis; xử lý lỗi khởi tạo và đóng kết nối đúng vòng đời ứng dụng.
 3. Tách liveness và readiness; readiness phải xác nhận được PostgreSQL và Redis.
 4. Làm rõ với người dùng cơ chế Authentication và phân quyền quản trị, sau đó mới triển khai.
@@ -63,7 +64,7 @@ Chưa có kết quả build, test, khởi chạy container, áp dụng schema ho
 
 - Môi trường có thể truy cập GitHub và npm registry.
 - Docker Engine cùng Docker Compose plugin.
-- Thông tin môi trường cloud (nhà cung cấp hoặc hệ điều hành, cách truy cập triển khai và domain nếu đã có). Không gửi mật khẩu, private key hoặc token trực tiếp trong hội thoại hay repository.
+- Cloud chưa cần thiết ở giai đoạn kiểm thử cục bộ. Không gửi mật khẩu, private key hoặc token trực tiếp trong hội thoại hay repository.
 - Xác nhận cơ chế Authentication và phân quyền quản trị mong muốn.
 
 ## Giới hạn của báo cáo
