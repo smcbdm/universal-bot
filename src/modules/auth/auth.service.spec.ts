@@ -52,7 +52,7 @@ describe('AuthService', () => {
   it('creates one owner account with a password hash, not plaintext', async () => {
     await service.onModuleInit();
 
-    expect(storedHash).toMatch(/^scrypt\\$16384\\$8\\$1\\$/);
+    expect(storedHash).toMatch(/^scrypt\$16384\$8\$1\$/);
     expect(storedHash).not.toBe(password);
     expect(database.query).toHaveBeenCalledTimes(3);
   });
