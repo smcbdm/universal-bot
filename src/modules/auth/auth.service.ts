@@ -2,16 +2,27 @@ import {
   Injectable,
   Logger,
   OnModuleInit,
+  HttpException,
+  HttpStatus,
   UnauthorizedException,
-  TooManyRequestsException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHmac, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
-import { promisify } from 'node:util';
 import { QueryResultRow } from 'pg';
 import { DatabaseService } from '../database/database.service';
 
-const scrypt = promisify(scryptCallback);
+const scryptAsync = (
+  password: string,
+  salt: Buffer,
+  keyLength: number,
+  options: { N: number; r: number; p: number; maxmem: number },
+): Promise<Buffer> =>
+  new Promise((resolve, reject) => {
+    scryptCallback(password, salt, keyLength, options, (error, derivedKey) => {
+      if (error) reject(error);
+      else resolve(derivedKey);
+    });
+  });
 const SCRYPT_OPTIONS = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 const DUMMY_HASH =
   'scrypt$16384$8$1$Y2hhbmdlLW1lLXNhbHQ$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
@@ -80,7 +91,7 @@ export class AuthService implements OnModuleInit {
     }
     const attempts = this.failedLogins.get(clientIp);
     if (attempts && attempts.count >= 5 && attempts.resetAt > nowMs) {
-      throw new TooManyRequestsException('Too many login attempts. Try again later.');
+      throw new HttpException('Too many login attempts. Try again later.', HttpStatus.TOO_MANY_REQUESTS);
     }
 
     const email = emailInput.trim().toLowerCase();
@@ -134,7 +145,7 @@ export class AuthService implements OnModuleInit {
 
   private async hashPassword(password: string): Promise<string> {
     const salt = randomBytes(16);
-    const derived = (await scrypt(password, salt, 64, SCRYPT_OPTIONS)) as Buffer;
+    const derived = (await scryptAsync(password, salt, 64, SCRYPT_OPTIONS)) as Buffer;
     return `scrypt$16384$8$1$${salt.toString('base64url')}$${derived.toString('base64url')}`;
   }
 
@@ -146,7 +157,7 @@ export class AuthService implements OnModuleInit {
     try {
       const salt = Buffer.from(saltText, 'base64url');
       const expected = Buffer.from(hashText, 'base64url');
-      const actual = (await scrypt(password, salt, expected.length, SCRYPT_OPTIONS)) as Buffer;
+      const actual = (await scryptAsync(password, salt, expected.length, SCRYPT_OPTIONS)) as Buffer;
       return expected.length === actual.length && timingSafeEqual(expected, actual);
     } catch {
       return false;
