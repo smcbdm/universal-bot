@@ -35,6 +35,10 @@ Phạm vi đã nêu trong kế hoạch: repository, backend, cơ sở dữ liệ
 - Thêm cấu hình Dockerfile và Docker Compose.
 - Thêm cấu hình PostgreSQL 17 + pgvector và Redis 7.
 - Thêm health endpoint /api/v1/health và schema cơ sở dữ liệu ban đầu.
+- Thêm Authentication owner-only: password hashing scrypt, JWT HS256 và endpoint `/auth/me`.
+- Thêm liveness/readiness kiểm tra PostgreSQL và Redis.
+- Thêm Vitest, 3 unit tests và GitHub Actions CI.
+- Thêm `package-lock.json`; CI và Dockerfile cài đặt bằng `npm ci`.
 - Thêm tài liệu kiến trúc.
 
 Còn phải thực hiện hoặc xác minh:
