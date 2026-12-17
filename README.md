@@ -19,7 +19,7 @@ The system has three adapters:
 Facebook Page and Messenger are related Meta products, but they are modeled as separate event/message capabilities. Instagram is a separate adapter. All adapters normalize events into the same internal conversation model.
 
 ## Requirements
-- Node.js 22.12+ and npm (for running the backend outside Docker)
+- Node.js 22.22.3+ and npm (for running the backend outside Docker)
 - Docker Engine / Docker Desktop with Docker Compose
 
 ## Local setup
