@@ -7,8 +7,10 @@ Personal AI automation platform. Phase 1 foundation.
 - PostgreSQL with pgvector
 - Redis for queue/cache
 - Docker Compose for local development
-- Health endpoint and configuration validation
+- Owner-only authentication (scrypt password hashing, JWT HS256)
+- Liveness/readiness checks for PostgreSQL and Redis
 - Initial database schema
+- Vitest unit tests and GitHub Actions CI
 
 ## Channel interpretation
 The system has three adapters:
@@ -29,7 +31,7 @@ Create the local environment file:
 cp .env.example .env
 ```
 
-Set unique values for `POSTGRES_PASSWORD`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` (at least 12 characters), and `JWT_SECRET` (at least 32 characters) in `.env` before starting the containers. Generate `POSTGRES_PASSWORD` and `JWT_SECRET` as hexadecimal strings (for example, `openssl rand -hex 32`) so they are safe in connection URLs. The example values are placeholders for local setup and must be replaced. The owner account is created automatically on first startup; later restarts do not overwrite its stored password. There is no public registration endpoint. Login failures are throttled per IP in the running API process; this in-memory limit resets on restart and is not a substitute for an edge-level rate limiter in a public deployment. If the PostgreSQL password contains URL-reserved characters, URL-encode it in `DATABASE_URL` when running the API directly on the host.
+Set unique values for `POSTGRES_PASSWORD`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` (at least 12 characters), and `JWT_SECRET` (at least 32 characters) in `.env` before starting the containers. Generate `POSTGRES_PASSWORD` and `JWT_SECRET` as hexadecimal strings (for example, `openssl rand -hex 32`) so they are safe in connection URLs. The example values are placeholders for local setup and must be replaced. The owner account is created automatically on first startup; later restarts do not overwrite its stored password. There is no public registration endpoint. Login failures are throttled per IP in the running API process; this in-memory limit resets on restart and is not a substitute for an edge-level rate limiter in a public deployment. When running the API directly on the host, update the password in `DATABASE_URL` to match `POSTGRES_PASSWORD`; URL-encode it if it contains reserved characters.
 
 Start all services:
 
