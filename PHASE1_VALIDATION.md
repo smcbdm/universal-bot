@@ -47,7 +47,7 @@ Cần tạo và commit `package-lock.json`, sau đó chuyển quy trình build/c
 
 ### P5 — Kiểm thử và triển khai
 
-CI lần đầu đã xác nhận xung đột peer dependency giữa `@nestjs/config@4` và NestJS 12. Sau khi nâng `@nestjs/config` lên 12.x và Joi lên 18, cài đặt dependencies đã thành công. Build đã thành công sau khi sửa cấu hình TypeScript 6 và kiểu dữ liệu. Jest không nạp được các package ESM của NestJS 12 trong cấu hình hiện tại; đã chuyển sang Vitest và cần chạy lại CI. Các mục này phải được chạy và lưu kết quả sau khi có môi trường phù hợp.
+CI lần đầu đã xác nhận xung đột peer dependency giữa `@nestjs/config@4` và NestJS 12. Sau khi nâng `@nestjs/config` lên 12.x và Joi lên 18, cài đặt dependencies đã thành công. Build đã thành công sau khi sửa cấu hình TypeScript 6 và kiểu dữ liệu. Jest không nạp được các package ESM của NestJS 12 nên đã chuyển sang Vitest. Lần build kế tiếp phát hiện cấu hình build TypeScript cần loại `vitest.config.ts` khỏi phạm vi biên dịch; đang sửa. Các mục này phải được chạy và lưu kết quả sau khi có môi trường phù hợp.
 
 ## Kế hoạch khắc phục
 
