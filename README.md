@@ -5,7 +5,7 @@ Personal AI automation platform. Phase 1 foundation.
 ## Current scope
 - NestJS + TypeScript backend
 - PostgreSQL with pgvector
-- Redis for queue/cache
+- Redis service for readiness checks (queue worker not yet implemented)
 - Docker Compose for local development
 - Owner-only authentication (scrypt password hashing, JWT HS256)
 - Liveness/readiness checks for PostgreSQL and Redis
@@ -40,6 +40,14 @@ docker compose up --build
 ```
 
 The Compose configuration overrides the API container's database and Redis hostnames to use the internal service names `postgres` and `redis`. The `.env` URLs retain `localhost` for running the API directly on the host.
+
+To run the API process directly on the host while keeping PostgreSQL and Redis in Docker:
+
+```bash
+docker compose up -d postgres redis
+npm ci
+npm run start:dev
+```
 
 Liveness: `GET http://localhost:3000/api/v1/health`  
 Readiness: `GET http://localhost:3000/api/v1/health/ready`  
