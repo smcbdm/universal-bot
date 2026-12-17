@@ -20,7 +20,6 @@ import { HealthModule } from './modules/health/health.module';
         ADMIN_EMAIL: Joi.string().email().required(),
         ADMIN_PASSWORD: Joi.string().min(12).max(256).required(),
         JWT_SECRET: Joi.string().min(32).required(),
-        DATABASE_URL: Joi.string().uri({ scheme: ['postgres', 'postgresql'] }).required(),
       }),
     }),
     DatabaseModule,
