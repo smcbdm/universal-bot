@@ -47,7 +47,7 @@ Cần tạo và commit `package-lock.json`, sau đó chuyển quy trình build/c
 
 ### P5 — Kiểm thử và triển khai
 
-CI lần đầu dừng ở bước cài dependencies vì `@nestjs/config@4` không nhận NestJS 12. Đã xác định hướng nâng `@nestjs/config` lên 12.x và Joi lên 18; cần chạy lại CI để xác minh cài đặt, build và test. Các mục này phải được chạy và lưu kết quả sau khi có môi trường phù hợp.
+CI lần đầu đã xác nhận xung đột peer dependency giữa `@nestjs/config@4` và NestJS 12. Sau khi nâng `@nestjs/config` lên 12.x và Joi lên 18, cài đặt dependencies đã thành công. Lần build kế tiếp phát hiện các lỗi TypeScript 6 và kiểu dữ liệu; đã sửa trong nhánh main, cần chạy lại CI. Các mục này phải được chạy và lưu kết quả sau khi có môi trường phù hợp.
 
 ## Kế hoạch khắc phục
 
