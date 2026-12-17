@@ -31,12 +31,13 @@ describe('AuthService', () => {
     }),
   };
 
+  const configValues: Record<string, string> = {
+    ADMIN_EMAIL: email,
+    ADMIN_PASSWORD: password,
+    JWT_SECRET: secret,
+  };
   const config = {
-    getOrThrow: (key: string) => ({
-      ADMIN_EMAIL: email,
-      ADMIN_PASSWORD: password,
-      JWT_SECRET: secret,
-    })[key],
+    getOrThrow: (key: string) => configValues[key],
   };
 
   let service: AuthService;
