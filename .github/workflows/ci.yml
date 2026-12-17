@@ -25,3 +25,36 @@ jobs:
         run: npm run build
       - name: Unit tests
         run: npm test
+      - name: Docker Compose smoke test
+        run: |
+          set -euo pipefail
+          cp .env.example .env
+          POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+          ADMIN_PASSWORD="$(openssl rand -hex 24)"
+          JWT_SECRET="$(openssl rand -hex 32)"
+          sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=${POSTGRES_PASSWORD}/" .env
+          sed -i "s/^ADMIN_PASSWORD=.*/ADMIN_PASSWORD=${ADMIN_PASSWORD}/" .env
+          sed -i "s/^JWT_SECRET=.*/JWT_SECRET=${JWT_SECRET}/" .env
+          sed -i "s|^DATABASE_URL=.*|DATABASE_URL=postgresql://universal_bot:${POSTGRES_PASSWORD}@localhost:5432/universal_bot|" .env
+          trap 'docker compose down -v' EXIT
+          docker compose up --build -d
+          ready=false
+          for attempt in $(seq 1 45); do
+            if curl -fsS http://localhost:3000/api/v1/health/ready >/dev/null 2>&1; then
+              ready=true
+              break
+            fi
+            sleep 2
+          done
+          test "${ready}" = true
+          curl -fsS -X POST http://localhost:3000/api/v1/auth/login \
+            -H 'Content-Type: application/json' \
+            -d "{\"email\":\"owner@example.com\",\"password\":\"${ADMIN_PASSWORD}\"}" \
+            > /tmp/universal-bot-login.json
+          TOKEN="$(node -e "process.stdout.write(JSON.parse(require('fs').readFileSync('/tmp/universal-bot-login.json','utf8')).access_token)")"
+          test -n "${TOKEN}"
+          curl -fsS http://localhost:3000/api/v1/auth/me \
+            -H "Authorization: Bearer ${TOKEN}" > /tmp/universal-bot-me.json
+          node -e "const x=JSON.parse(require('fs').readFileSync('/tmp/universal-bot-me.json','utf8')); if(x.role!=='owner') process.exit(1)"
+          STATUS="$(curl -sS -o /dev/null -w '%{http_code}' http://localhost:3000/api/v1/auth/me)"
+          test "${STATUS}" = "401"
