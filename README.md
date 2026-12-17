@@ -19,31 +19,42 @@ The system has three adapters:
 Facebook Page and Messenger are related Meta products, but they are modeled as separate event/message capabilities. Instagram is a separate adapter. All adapters normalize events into the same internal conversation model.
 
 ## Requirements
-- Node.js 22.12+ (NestJS 12 runtime requirement)
-- Docker Engine / Docker Desktop with Compose
 - Node.js 22.12+ and npm (for running the backend outside Docker)
+- Docker Engine / Docker Desktop with Docker Compose
 
-## Start infrastructure
+## Local setup
+Create the local environment file:
+
 ```bash
 cp .env.example .env
-docker compose up -d postgres redis
 ```
 
-## Run the API locally
-```bash
-npm install
-npm run start:dev
-```
+Set a non-default `POSTGRES_PASSWORD` in `.env` before starting the containers. The example value is for local development only. If the password contains URL-reserved characters, URL-encode it in `DATABASE_URL` when running the API directly on the host.
 
-Health check: `GET http://localhost:3000/api/v1/health`
+Start all services:
 
-## Run all services in containers
 ```bash
 docker compose up --build
 ```
 
+The Compose configuration overrides the API container's database and Redis hostnames to use the internal service names `postgres` and `redis`. The `.env` URLs retain `localhost` for running the API directly on the host.
+
+Health check: `GET http://localhost:3000/api/v1/health`
+
+Stop services:
+
+```bash
+docker compose down
+```
+
+To remove local database and Redis data as well:
+
+```bash
+docker compose down -v
+```
+
 ## Environment
-Never commit `.env`. Put real credentials in the server's secret manager or deployment environment. The `.env.example` contains placeholders only.
+Never commit `.env`. Put real credentials in a secret manager or deployment environment. The `.env.example` contains placeholders only.
 
 ## Architecture decisions
 - Channel adapters must not contain AI logic.
