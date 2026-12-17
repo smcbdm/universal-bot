@@ -6,6 +6,9 @@ services:
     container_name: universal-bot-api
     env_file:
       - .env
+    environment:
+      DATABASE_URL: postgresql://universal_bot:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/universal_bot
+      REDIS_URL: redis://redis:6379
     ports:
       - "${PORT:-3000}:3000"
     depends_on:
@@ -21,7 +24,7 @@ services:
     environment:
       POSTGRES_DB: universal_bot
       POSTGRES_USER: universal_bot
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_only}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
