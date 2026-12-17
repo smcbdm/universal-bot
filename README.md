@@ -29,7 +29,7 @@ Create the local environment file:
 cp .env.example .env
 ```
 
-Set a non-default `POSTGRES_PASSWORD` in `.env` before starting the containers. The example value is for local development only. If the password contains URL-reserved characters, URL-encode it in `DATABASE_URL` when running the API directly on the host.
+Set unique values for `POSTGRES_PASSWORD`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` (at least 12 characters), and `JWT_SECRET` (at least 32 characters) in `.env` before starting the containers. The example values are placeholders for local setup and must be replaced. The owner account is created automatically on first startup; later restarts do not overwrite its stored password. There is no public registration endpoint. If the PostgreSQL password contains URL-reserved characters, URL-encode it in `DATABASE_URL` when running the API directly on the host.
 
 Start all services:
 
@@ -39,7 +39,9 @@ docker compose up --build
 
 The Compose configuration overrides the API container's database and Redis hostnames to use the internal service names `postgres` and `redis`. The `.env` URLs retain `localhost` for running the API directly on the host.
 
-Health check: `GET http://localhost:3000/api/v1/health`
+Liveness: `GET http://localhost:3000/api/v1/health`  
+Readiness: `GET http://localhost:3000/api/v1/health/ready`  
+Login: `POST http://localhost:3000/api/v1/auth/login` with JSON body `{"email":"owner@example.com","password":"your-password"}`. Use the returned bearer token for `GET /api/v1/auth/me`.
 
 Stop services:
 
