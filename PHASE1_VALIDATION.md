@@ -2,7 +2,7 @@
 
 ## Trạng thái
 
-**Chưa nghiệm thu.** Đã rà soát tĩnh các tệp trên nhánh `main`. Chưa thực hiện được build, test, Docker Compose hoặc kiểm tra trên cloud riêng.
+**Chưa nghiệm thu toàn bộ Giai đoạn 1.** GitHub Actions đã xác nhận cài dependencies, build NestJS, 3 unit tests và Docker Compose smoke test thành công. Chưa có cloud provider; triển khai cloud được hoãn theo lựa chọn kiểm thử cục bộ trước. Lockfile vẫn cần được tạo và commit.
 
 ## Môi trường kiểm tra hiện tại
 
@@ -17,13 +17,13 @@
 
 | Hạng mục | Kết quả |
 |---|---|
-| Cấu trúc NestJS và TypeScript | Có bộ khung; chưa build được để xác nhận biên dịch. |
-| Health endpoint | `GET /api/v1/health` là liveness; đã thêm `GET /api/v1/health/ready` để kiểm tra PostgreSQL và Redis; chưa chạy runtime. |
-| PostgreSQL | Đã bổ sung Pool PostgreSQL, kiểm tra kết nối khi khởi động và bảng tài khoản chủ sở hữu; chưa chạy trên database thực tế. |
-| Redis | Đã bổ sung kiểm tra PING qua TCP cho readiness; chưa có Redis client/queue runtime và chưa kiểm thử kết nối. |
-| Docker Compose | Đã sửa hostname kết nối nội bộ cho API sang `postgres` và `redis`, đồng thời yêu cầu đặt `POSTGRES_PASSWORD`; chưa chạy được để xác nhận. |
+| Cấu trúc NestJS và TypeScript | `npm run build` thành công trên GitHub Actions. |
+| Health endpoint | Liveness và readiness đã chạy thành công trong Docker Compose smoke test; readiness xác nhận PostgreSQL và Redis. |
+| PostgreSQL | Kết nối pool và schema khởi tạo đã chạy thành công trong Docker Compose smoke test. |
+| Redis | Kiểm tra PING qua TCP đã thành công trong Docker Compose smoke test; Redis client/queue runtime và BullMQ chưa triển khai. |
+| Docker Compose | Build image và khởi chạy API/PostgreSQL/Redis thành công; smoke test readiness, đăng nhập, `/auth/me` và từ chối truy cập không token đều đạt. |
 | Database schema | Có schema khởi tạo; chưa chạy trên PostgreSQL thực tế. |
-| Authentication / authorization | Đã bổ sung đăng nhập chủ sở hữu, mật khẩu băm scrypt, JWT HS256 và endpoint lấy tài khoản hiện tại; chưa build/test hoặc kiểm thử bảo mật. |
+| Authentication / authorization | Build thành công; 3/3 unit tests đạt; smoke test xác nhận login, bearer token và chặn endpoint khi thiếu token. Chưa kiểm thử bảo mật độc lập. |
 | Dependency lock | Chưa thấy `package-lock.json`; cài đặt chưa được khóa theo lockfile. |
 | Kiểm thử tự động | Đã thêm Vitest config, 3 unit tests cho Authentication và GitHub Actions CI; workflow chưa có kết quả chạy xác nhận. |
 
@@ -43,7 +43,7 @@
 
 ### P4 — Tính tái lập khi cài đặt
 
-Cần tạo và commit `package-lock.json`, sau đó chuyển quy trình build/cài đặt container sang `npm ci` để sử dụng dependency đã khóa. Việc này phải được kiểm tra trên môi trường có quyền truy cập npm registry.
+CI đã được cấu hình tạo và commit `package-lock.json` sau khi kiểm thử thành công. Sau khi lockfile xuất hiện, cần chuyển Dockerfile và CI sang `npm ci` để cài đặt tái lập.
 
 ### P5 — Kiểm thử và triển khai
 
