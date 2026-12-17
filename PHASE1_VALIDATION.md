@@ -18,12 +18,12 @@
 | Hạng mục | Kết quả |
 |---|---|
 | Cấu trúc NestJS và TypeScript | Có bộ khung; chưa build được để xác nhận biên dịch. |
-| Health endpoint | Có `GET /api/v1/health`; chỉ trả trạng thái API, không kiểm tra phụ thuộc. |
-| PostgreSQL | Có image và schema SQL; backend chưa có mã khởi tạo kết nối trong phần mã nguồn đã rà soát. |
-| Redis | Có service trong Compose; backend chưa có mã khởi tạo kết nối trong phần mã nguồn đã rà soát. |
+| Health endpoint | `GET /api/v1/health` là liveness; đã thêm `GET /api/v1/health/ready` để kiểm tra PostgreSQL và Redis; chưa chạy runtime. |
+| PostgreSQL | Đã bổ sung Pool PostgreSQL, kiểm tra kết nối khi khởi động và bảng tài khoản chủ sở hữu; chưa chạy trên database thực tế. |
+| Redis | Đã bổ sung kiểm tra PING qua TCP cho readiness; chưa có Redis client/queue runtime và chưa kiểm thử kết nối. |
 | Docker Compose | Đã sửa hostname kết nối nội bộ cho API sang `postgres` và `redis`, đồng thời yêu cầu đặt `POSTGRES_PASSWORD`; chưa chạy được để xác nhận. |
 | Database schema | Có schema khởi tạo; chưa chạy trên PostgreSQL thực tế. |
-| Authentication / authorization | Chưa thấy module hoặc cơ chế xác thực và phân quyền quản trị trong mã nguồn hiện tại. |
+| Authentication / authorization | Đã bổ sung đăng nhập chủ sở hữu, mật khẩu băm scrypt, JWT HS256 và endpoint lấy tài khoản hiện tại; chưa build/test hoặc kiểm thử bảo mật. |
 | Dependency lock | Chưa thấy `package-lock.json`; cài đặt chưa được khóa theo lockfile. |
 | Kiểm thử tự động | Có script Jest nhưng chưa thấy bộ test được xác nhận; chưa chạy `npm test`. |
 
@@ -33,13 +33,13 @@
 
 **Đã sửa cấu hình, chưa kiểm thử runtime.** Docker Compose hiện ghi đè `DATABASE_URL` và `REDIS_URL` bên trong API container để dùng hostname `postgres` và `redis`. `.env.example` giữ URL `localhost` cho trường hợp chạy API trực tiếp trên máy phát triển. Compose yêu cầu khai báo `POSTGRES_PASSWORD` thay vì âm thầm dùng mật khẩu mặc định. Cần xác nhận bằng `docker compose config` và chạy dịch vụ.
 
-### P2 — Backend chưa xác minh phụ thuộc
+### P2 — Kiểm tra phụ thuộc
 
-Health endpoint hiện chỉ xác nhận tiến trình API phản hồi. Cần bổ sung kiểm tra readiness riêng cho PostgreSQL và Redis sau khi có kết nối thật; không báo hệ thống sẵn sàng khi các phụ thuộc bắt buộc chưa hoạt động.
+**Đã bổ sung mã, chờ kiểm thử runtime.** PostgreSQL dùng `pg.Pool`; Redis readiness gửi lệnh `PING` qua TCP. Liveness và readiness đã tách riêng. Redis queue client và BullMQ chưa được triển khai; phần đó thuộc phạm vi tích hợp queue, không được coi là đã hoàn tất.
 
 ### P3 — Authentication và phân quyền
 
-Roadmap Giai đoạn 1 yêu cầu hoàn thiện và kiểm tra Authentication cùng phân quyền quản trị. Mã nguồn hiện tại chưa thể hiện phần này. Cần chốt cơ chế xác thực, cách lưu thông tin quản trị và chính sách phân quyền trước khi triển khai, không tự chọn thay người dùng.
+**Đã bổ sung phiên bản nền, chờ build/test và kiểm thử bảo mật.** Hệ thống tạo một tài khoản owner từ biến môi trường khi khởi động lần đầu; mật khẩu được băm bằng scrypt; đăng nhập trả JWT HS256 có thời hạn một giờ; endpoint `/auth/me` yêu cầu bearer token. Không có đăng ký công khai. Cần bổ sung kiểm thử giới hạn đăng nhập và rà soát bảo mật trước khi dùng trên môi trường công khai.
 
 ### P4 — Tính tái lập khi cài đặt
 
@@ -54,7 +54,7 @@ Chưa có kết quả build, test, khởi chạy container, áp dụng schema ho
 1. [Đã sửa, chờ kiểm thử] Chốt cấu hình môi trường cho hai cách chạy: API trong Docker Compose và API chạy trực tiếp trên máy phát triển; sửa `.env.example`, Compose và README tương ứng.
 2. Bổ sung lớp cấu hình và kết nối PostgreSQL/Redis; xử lý lỗi khởi tạo và đóng kết nối đúng vòng đời ứng dụng.
 3. Tách liveness và readiness; readiness phải xác nhận được PostgreSQL và Redis.
-4. Làm rõ với người dùng cơ chế Authentication và phân quyền quản trị, sau đó mới triển khai.
+4. [Đã có bản triển khai ban đầu, chờ kiểm thử] Authentication owner-only với email/mật khẩu, scrypt và JWT; kiểm tra cấu hình bí mật trước khi khởi động.
 5. Tạo lockfile, chuyển Docker build sang cài đặt tái lập và rà soát cấu hình bảo mật.
 6. Chạy build, test, Docker Compose, kiểm tra health/readiness, xác minh schema và kiểm tra việc không đưa secret vào Git.
 7. Chạy thử trên cloud riêng, ghi lại kết quả và các giới hạn còn tồn tại.
