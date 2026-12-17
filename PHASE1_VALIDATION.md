@@ -25,7 +25,7 @@
 | Database schema | Có schema khởi tạo; chưa chạy trên PostgreSQL thực tế. |
 | Authentication / authorization | Đã bổ sung đăng nhập chủ sở hữu, mật khẩu băm scrypt, JWT HS256 và endpoint lấy tài khoản hiện tại; chưa build/test hoặc kiểm thử bảo mật. |
 | Dependency lock | Chưa thấy `package-lock.json`; cài đặt chưa được khóa theo lockfile. |
-| Kiểm thử tự động | Có script Jest nhưng chưa thấy bộ test được xác nhận; chưa chạy `npm test`. |
+| Kiểm thử tự động | Đã thêm Jest config, 3 unit tests cho Authentication và GitHub Actions CI; workflow chưa có kết quả chạy xác nhận. |
 
 ## Các vấn đề cần khắc phục
 
@@ -39,7 +39,7 @@
 
 ### P3 — Authentication và phân quyền
 
-**Đã bổ sung phiên bản nền, chờ build/test và kiểm thử bảo mật.** Hệ thống tạo một tài khoản owner từ biến môi trường khi khởi động lần đầu; mật khẩu được băm bằng scrypt; đăng nhập trả JWT HS256 có thời hạn một giờ; endpoint `/auth/me` yêu cầu bearer token. Không có đăng ký công khai. Cần bổ sung kiểm thử giới hạn đăng nhập và rà soát bảo mật trước khi dùng trên môi trường công khai.
+**Đã bổ sung phiên bản nền, chờ build/test và kiểm thử bảo mật.** Hệ thống tạo một tài khoản owner từ biến môi trường khi khởi động lần đầu; mật khẩu được băm bằng scrypt; đăng nhập trả JWT HS256 có thời hạn một giờ; endpoint `/auth/me` yêu cầu bearer token. Không có đăng ký công khai. Đã thêm giới hạn 5 lần đăng nhập sai trong 15 phút theo IP trong bộ nhớ tiến trình; giới hạn này mất khi restart và không dùng thay thế rate limiting ở reverse proxy/WAF. Cần kiểm thử và rà soát bảo mật trước khi dùng trên môi trường công khai.
 
 ### P4 — Tính tái lập khi cài đặt
 
@@ -54,7 +54,7 @@ Chưa có kết quả build, test, khởi chạy container, áp dụng schema ho
 1. [Đã sửa, chờ kiểm thử] Chốt cấu hình môi trường cho hai cách chạy: API trong Docker Compose và API chạy trực tiếp trên máy phát triển; sửa `.env.example`, Compose và README tương ứng.
 2. Bổ sung lớp cấu hình và kết nối PostgreSQL/Redis; xử lý lỗi khởi tạo và đóng kết nối đúng vòng đời ứng dụng.
 3. Tách liveness và readiness; readiness phải xác nhận được PostgreSQL và Redis.
-4. [Đã có bản triển khai ban đầu, chờ kiểm thử] Authentication owner-only với email/mật khẩu, scrypt và JWT; kiểm tra cấu hình bí mật trước khi khởi động.
+4. [Đã có bản triển khai ban đầu, chờ kiểm thử] Authentication owner-only với email/mật khẩu, scrypt, JWT và giới hạn đăng nhập theo IP trong tiến trình; kiểm tra cấu hình bí mật trước khi khởi động.
 5. Tạo lockfile, chuyển Docker build sang cài đặt tái lập và rà soát cấu hình bảo mật.
 6. Chạy build, test, Docker Compose, kiểm tra health/readiness, xác minh schema và kiểm tra việc không đưa secret vào Git.
 7. Chạy thử trên cloud riêng, ghi lại kết quả và các giới hạn còn tồn tại.
