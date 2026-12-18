@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from app.database import SessionLocal
 from app.config import get_settings
-from app.models import Job, JobStatus, ContentItem, SourceRecord, MediaRights, WebhookEvent, Asset, AssetType, MetaToken, SystemControl, InteractionAction, ProfilePost, PageStrategy
+from app.models import Job, JobStatus, ContentItem, SourceRecord, MediaRights, WebhookEvent, Asset, AssetType, MetaToken, SystemControl, InteractionAction, ProfilePost, PageStrategy, Publication
 from app.queue import redis_client, ensure_consumer_group, enqueue_job, STREAM, GROUP
 from app.search_provider import SearXNGProvider, SearchProviderError
 from app.services.publisher import publish_approved_text_post, PublicationBlocked, PublicationUncertain
@@ -317,21 +317,84 @@ async def process_job(job_id: int, job_type: str) -> None:
 
 async def dispatch_due_jobs():
     db = SessionLocal()
+    dispatch_ids = []
     try:
         now = datetime.now(timezone.utc)
+        settings = get_settings()
         due = db.scalars(select(Job).where(
             Job.status.in_([JobStatus.PENDING, JobStatus.RETRY_WAIT, JobStatus.QUEUED]),
-            Job.scheduled_for.is_not(None), Job.scheduled_for <= now).order_by(Job.scheduled_for).limit(20)).all()
+            Job.scheduled_for.is_not(None), Job.scheduled_for <= now
+        ).order_by(Job.scheduled_for).limit(20)).all()
         for job in due:
             job.status = JobStatus.QUEUED
+            dispatch_ids.append((job.id, job.job_type))
+
+        control = db.get(SystemControl, 1)
+        automation_allowed = bool(settings.global_automation_enabled and control and
+            control.automation_enabled and not control.emergency_stop)
+        if automation_allowed:
+            strategies = db.scalars(select(PageStrategy).where(PageStrategy.is_enabled.is_(True))).all()
+            for strategy in strategies:
+                asset = db.scalar(select(Asset).where(
+                    Asset.external_id == strategy.asset_external_id,
+                    Asset.asset_type == AssetType.PAGE, Asset.is_enabled.is_(True)))
+                if not asset:
+                    continue
+                if not strategy.next_research_at or strategy.next_research_at <= now:
+                    slot = strategy.next_research_at.isoformat() if strategy.next_research_at else now.isoformat()
+                    for index, topic in enumerate((strategy.topics or [])[:5]):
+                        query = " ".join([topic, *(strategy.keywords or [])]).strip()
+                        key_hash = hashlib.sha256(f"{strategy.id}:{slot}:{index}".encode()).hexdigest()
+                        idempotency = f"strategy-research:{key_hash}"
+                        existing = db.scalar(select(Job).where(Job.idempotency_key == idempotency))
+                        if existing:
+                            continue
+                        job = Job(job_type="research.request",
+                            payload={"query": query, "target_asset_id": asset.id,
+                                     "auto_draft": True, "strategy_id": strategy.id},
+                            idempotency_key=idempotency, status=JobStatus.QUEUED)
+                        db.add(job)
+                        db.flush()
+                        dispatch_ids.append((job.id, job.job_type))
+                    strategy.next_research_at = now + timedelta(hours=strategy.research_interval_hours)
+
+                if (strategy.auto_publish and settings.publishing_enabled and control.publishing_enabled and
+                    (not strategy.next_publish_at or strategy.next_publish_at <= now)):
+                    candidates = db.scalars(select(ContentItem).where(
+                        ContentItem.status == "approved").order_by(ContentItem.updated_at.desc()).limit(100)).all()
+                    selected = next((item for item in candidates
+                        if asset.external_id in (item.target_asset_ids or [])), None)
+                    if selected:
+                        previous = db.scalar(select(Publication).where(
+                            Publication.asset_external_id == asset.external_id,
+                            Publication.content_id == selected.id))
+                        if not previous:
+                            key_hash = hashlib.sha256(
+                                f"{strategy.id}:{asset.external_id}:{selected.id}:{now.date().isoformat()}".encode()
+                            ).hexdigest()
+                            idempotency = f"strategy-publish:{key_hash}"
+                            existing = db.scalar(select(Job).where(Job.idempotency_key == idempotency))
+                            if not existing:
+                                job = Job(job_type="publish.content",
+                                    payload={"asset_id": asset.id, "content_id": selected.id},
+                                    idempotency_key=idempotency, status=JobStatus.PENDING,
+                                    scheduled_for=now)
+                                db.add(job)
+                                db.flush()
+                    strategy.next_publish_at = now + timedelta(hours=strategy.post_interval_hours)
         db.commit()
-        for job in due:
+        for job_id, job_type in dispatch_ids:
             try:
-                await enqueue_job(job.id, job.job_type)
+                await enqueue_job(job_id, job_type)
             except Exception:
-                job.status = JobStatus.RETRY_WAIT
-                job.last_error_code = "queue_unavailable"
-                db.commit()
+                failed = db.get(Job, job_id)
+                if failed:
+                    failed.status = JobStatus.RETRY_WAIT
+                    failed.last_error_code = "queue_unavailable"
+                    db.commit()
+    except Exception:
+        db.rollback()
+        logger.exception("Scheduler dispatch failed")
     finally:
         db.close()
 
