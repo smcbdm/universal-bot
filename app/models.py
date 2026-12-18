@@ -90,3 +90,22 @@ class AuditLog(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 Index("ix_jobs_type_status_created", Job.job_type, Job.status, Job.created_at)
+
+class OAuthState(Base):
+    __tablename__ = "oauth_states"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    state_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+class MetaToken(Base):
+    __tablename__ = "meta_tokens"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    asset_external_id: Mapped[str] = mapped_column(String(128), unique=True, index=True)
+    token_ciphertext: Mapped[str] = mapped_column(Text)
+    token_type: Mapped[str] = mapped_column(String(32), default="page")
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    granted_scopes: Mapped[list] = mapped_column(JSON, default=list)
+    page_tasks: Mapped[list] = mapped_column(JSON, default=list)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
