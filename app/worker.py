@@ -12,6 +12,7 @@ from app.services.publisher import publish_approved_text_post, PublicationBlocke
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("universal_bot.worker")
 CONSUMER = os.getenv("WORKER_NAME", "worker-1")
+MAX_ATTEMPTS = 5
 
 async def process_job(job_id: int, job_type: str) -> None:
     db = SessionLocal()
@@ -84,6 +85,16 @@ async def process_job(job_id: int, job_type: str) -> None:
     except Exception:
         db.rollback()
         logger.exception("Job processing failed; job_id=%s", job_id)
+        failed_job = db.get(Job, job_id)
+        if failed_job:
+            if failed_job.attempts >= MAX_ATTEMPTS:
+                failed_job.status = JobStatus.FAILED
+                failed_job.last_error_code = "worker_max_attempts"
+                db.commit()
+                return
+            failed_job.status = JobStatus.RETRY_WAIT
+            failed_job.last_error_code = "worker_transient_error"
+            db.commit()
         raise
     finally:
         db.close()
