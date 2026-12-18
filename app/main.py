@@ -616,6 +616,8 @@ async def create_job(payload: JobInput, db: Session = Depends(get_db)):
         content = db.get(ContentItem, target_content_id)
         if not target or target.asset_type != AssetType.PAGE or not target.is_enabled or not content or content.status != "approved":
             raise HTTPException(status_code=422, detail="Target Page or approved content is not eligible.")
+        if content.target_asset_ids and target.external_id not in content.target_asset_ids:
+            raise HTTPException(status_code=422, detail="Content was prepared for a different Page.")
     if payload.job_type == "research.request" and not str(payload.payload.get("query", "")).strip():
         raise HTTPException(status_code=422, detail="Research jobs require a query.")
     if payload.job_type == "content.draft":
