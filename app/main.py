@@ -12,7 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.database import get_db
-from app.models import Asset, AssetType, ContentItem, SourceRecord, MediaRights, Job, AuditLog, OAuthState, MetaToken
+from app.models import Asset, AssetType, ContentItem, SourceRecord, MediaRights, Job, JobStatus, AuditLog, OAuthState, MetaToken
 from app.security import require_admin, verify_meta_signature
 from app.services.content import content_fingerprint, validate_draft
 from app.services.research import SourceCandidate, normalize_source
@@ -364,6 +364,8 @@ async def create_job(payload: JobInput, db: Session = Depends(get_db)):
         raise HTTPException(status_code=422, detail="Content validation jobs require content_id.")
     existing = db.scalar(select(Job).where(Job.idempotency_key == payload.idempotency_key))
     if existing:
+        if existing.job_type != payload.job_type or existing.payload != payload.payload:
+            raise HTTPException(status_code=409, detail="Idempotency key is already used for a different task.")
         return {"id": existing.id, "status": existing.status.value, "duplicate": True}
     row = Job(job_type=payload.job_type, payload=payload.payload,
               idempotency_key=payload.idempotency_key, status=JobStatus.QUEUED)
