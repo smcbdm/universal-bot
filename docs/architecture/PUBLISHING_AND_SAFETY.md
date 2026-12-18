@@ -4,7 +4,7 @@
 
 Publishing adapter hiện triển khai bài viết văn bản qua Page Feed edge và bài đơn ảnh qua Page Photos edge. Ảnh phải có MediaRights record được phê duyệt; nhiều ảnh trong một bài, story và video chưa được bật.
 
-Interaction adapter hiện hỗ trợ bình luận Page-to-Page có điều kiện qua Object Comments edge. Không tự động thả reaction. Luồng bình luận yêu cầu Page nguồn và Page đích cùng được kết nối bởi tài khoản được ủy quyền, Page đích có MODERATE task, Page token nguồn có `pages_manage_engagement`, và thử nghiệm thành công trên cặp Page thật.
+Interaction adapter hiện hỗ trợ bình luận Page-to-Page có điều kiện qua Object Comments edge. Không tự động thả reaction. Luồng bình luận yêu cầu Page nguồn và Page đích cùng được kết nối bởi tài khoản được ủy quyền, Page nguồn và Page đích đều có MODERATE task, Page token nguồn có `pages_manage_engagement`, và thử nghiệm thành công trên cặp Page thật.
 
 Yêu cầu của Meta đối với Page Feed publishing gồm Page access token, quyền `pages_manage_posts`, `pages_read_engagement`, `pages_show_list` và Page task `CREATE_CONTENT`. Mỗi Page phải được kiểm tra độc lập.
 
