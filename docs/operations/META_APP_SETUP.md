@@ -12,6 +12,7 @@ Luồng Page discovery và xuất bản hiện cần các quyền được khai 
 - `pages_manage_posts`
 - `pages_manage_engagement` dành cho các luồng bình luận đã được xác minh.
 - `pages_manage_metadata` để đăng ký Page feed Webhooks.
+- `user_posts` để đọc bài viết Profile trong phạm vi Meta cho phép và nhận User feed Webhooks.
 
 OAuth thành công không đồng nghĩa mọi Page task đã được cấp. Hệ thống lưu Page tasks từ `/me/accounts`; chỉ Page có `CREATE_CONTENT` mới đủ điều kiện bật xuất bản.
 
@@ -34,3 +35,11 @@ Token không được trả về Dashboard hoặc API response. Token được m
 - Page Webhooks setup: https://developers.facebook.com/docs/graph-api/webhooks/getting-started/webhooks-for-pages
 - Page Subscribed Apps: https://developers.facebook.com/docs/graph-api/reference/page/subscribed_apps
 - Object Comments: https://developers.facebook.com/docs/graph-api/reference/v27.0/object/comments/
+
+## User feed Webhooks
+
+Cấu hình User object và field `feed` trong Meta App Webhooks. Có thể đăng ký bằng endpoint quản trị `/api/v1/admin/meta/subscribe-user-feed`; endpoint dùng App access token ở server. Người dùng phải cài/ủy quyền app và cấp `user_posts`. Development mode chỉ phát sự kiện cho người có vai trò trên app; Live mode cần quyền tương ứng được Meta phê duyệt. User feed edge không hỗ trợ tạo bài; Profile vẫn đăng thủ công.
+
+- User Webhooks: https://developers.facebook.com/docs/graph-api/webhooks/reference/user/
+- App subscriptions edge: https://developers.facebook.com/docs/graph-api/webhooks/subscriptions-edge/
+- User Feed: https://developers.facebook.com/docs/graph-api/reference/user/feed/
