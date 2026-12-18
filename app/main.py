@@ -621,6 +621,15 @@ async def create_job(payload: JobInput, db: Session = Depends(get_db)):
         if set(source_rows) != set(source_ids):
             raise HTTPException(status_code=422, detail="One or more source IDs do not exist.")
         payload.payload["source_ids"] = source_ids
+        if payload.payload.get("target_asset_id") is not None:
+            try:
+                target_id = int(payload.payload["target_asset_id"])
+            except (TypeError, ValueError):
+                raise HTTPException(status_code=422, detail="target_asset_id must be an integer.")
+            target_asset = db.get(Asset, target_id)
+            if not target_asset or target_asset.asset_type != AssetType.PAGE:
+                raise HTTPException(status_code=422, detail="target_asset_id must reference a connected Page.")
+            payload.payload["target_asset_id"] = target_id
     if payload.job_type == "content.validate":
         try:
             validation_content_id = int(payload.payload.get("content_id", 0))
