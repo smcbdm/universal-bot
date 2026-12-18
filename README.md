@@ -17,7 +17,7 @@ Universal Bot điều phối một Facebook Profile chính và tám Facebook Pag
 - Redis Streams và worker riêng cho tác vụ nền.
 - Dashboard HTML/CSS/JS được phục vụ cùng backend.
 - Meta Graph API qua adapter riêng; token được mã hóa bằng Fernet.
-- Search provider cấu hình qua SearXNG Search API.
+- Search provider chạy nội bộ qua SearXNG Search API.
 - AI provider cấu hình qua endpoint tương thích Chat Completions.
 
 ## Môi trường phát triển
@@ -42,6 +42,7 @@ API tự chạy Alembic migrations trước khi phục vụ request. Worker ch�
 - [Publishing và safety](docs/architecture/PUBLISHING_AND_SAFETY.md)
 - [Triển khai](docs/operations/DEPLOYMENT.md)
 - [Thiết lập Meta App](docs/operations/META_APP_SETUP.md)
+- [SearXNG](docs/operations/SEARXNG.md)
 - [Ma trận khả năng Meta](docs/research/META_CAPABILITY_MATRIX.md)
 
 ## Trạng thái
