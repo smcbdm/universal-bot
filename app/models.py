@@ -171,3 +171,22 @@ class ProfilePost(Base):
     source_event_id: Mapped[int] = mapped_column(ForeignKey("webhook_events.id"), index=True)
     status: Mapped[str] = mapped_column(String(32), default="captured", index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+class PageStrategy(Base):
+    __tablename__ = "page_strategies"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    asset_external_id: Mapped[str] = mapped_column(String(128), unique=True, index=True)
+    editorial_role: Mapped[str] = mapped_column(Text, default="")
+    audience: Mapped[str] = mapped_column(Text, default="")
+    topics: Mapped[list] = mapped_column(JSON, default=list)
+    keywords: Mapped[list] = mapped_column(JSON, default=list)
+    tone: Mapped[str] = mapped_column(String(128), default="neutral")
+    prohibited_topics: Mapped[list] = mapped_column(JSON, default=list)
+    research_interval_hours: Mapped[int] = mapped_column(default=24)
+    post_interval_hours: Mapped[int] = mapped_column(default=24)
+    is_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    auto_publish: Mapped[bool] = mapped_column(Boolean, default=False)
+    require_human_approval: Mapped[bool] = mapped_column(Boolean, default=True)
+    next_research_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    next_publish_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
