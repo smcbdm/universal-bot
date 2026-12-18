@@ -12,7 +12,7 @@ async function loadAssets(){
   window.pageAssetsCache=assets;select.replaceChildren(new Option("Chọn Page",""));
   const pages=assets.filter(a=>a.asset_type==="page"),profiles=assets.filter(a=>a.asset_type==="profile");
   for(const asset of pages){select.add(new Option(asset.name+" · "+(asset.is_enabled?"ON":"OFF"),String(asset.id)));}
-  document.getElementById("page-count").textContent=pages.filter(x=>x.is_enabled).length+"/"+pages.length;
+  document.getElementById("page-count").textContent=pages.filter(x=>x.is_enabled).length+"/8";
   document.getElementById("profile-count").textContent=profiles.length;
   document.getElementById("page-status").textContent=pages.length?"PAGES ĐÃ KẾT NỐI":"PAGES CHƯA KẾT NỐI";
   document.getElementById("profile-status").textContent=profiles.length?"PROFILE ĐÃ KẾT NỐI":"PROFILE CHƯA KẾT NỐI";
