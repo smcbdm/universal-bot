@@ -518,8 +518,9 @@ async def create_job(payload: JobInput, db: Session = Depends(get_db)):
     scheduled_future = bool(payload.scheduled_for and payload.scheduled_for > datetime.now(timezone.utc))
     existing = db.scalar(select(Job).where(Job.idempotency_key == payload.idempotency_key))
     if existing:
-        if existing.job_type != payload.job_type or existing.payload != payload.payload:
-            raise HTTPException(status_code=409, detail="Idempotency key is already used for a different task.")
+        if (existing.job_type != payload.job_type or existing.payload != payload.payload or
+            existing.scheduled_for != payload.scheduled_for):
+            raise HTTPException(status_code=409, detail="Idempotency key is already used for a different task or schedule.")
         return {"id": existing.id, "status": existing.status.value, "duplicate": True}
     row = Job(job_type=payload.job_type, payload=payload.payload,
               idempotency_key=payload.idempotency_key,
