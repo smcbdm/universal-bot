@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 import httpx
 from app.config import get_settings
-from app.models import Asset, ContentItem, SourceRecord, MediaRights, MetaToken, Publication, AuditLog
+from app.models import Asset, ContentItem, SourceRecord, MediaRights, MetaToken, Publication, AuditLog, SystemControl
 from app.meta_client import MetaGraphClient, MetaAPIError
 from app.token_vault import decrypt_token
 from app.policy import can_publish
@@ -16,7 +16,9 @@ class PublicationUncertain(RuntimeError):
 
 async def publish_approved_text_post(db: Session, *, asset_id: int, content_id: int) -> Publication:
     settings = get_settings()
-    if not settings.global_automation_enabled or not settings.publishing_enabled:
+    control = db.get(SystemControl, 1)
+    if (not settings.global_automation_enabled or not settings.publishing_enabled or
+        not control or control.emergency_stop or not control.automation_enabled or not control.publishing_enabled):
         raise PublicationBlocked("publishing_disabled")
     asset = db.get(Asset, asset_id)
     item = db.get(ContentItem, content_id)
