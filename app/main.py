@@ -184,6 +184,42 @@ async def check_meta_asset(asset_id: int, db: Session = Depends(get_db)):
     except (RuntimeError, MetaOAuthError):
         return {"asset_id": asset.id, "connected": False, "reason": "token_invalid_or_unavailable"}
 
+@app.post("/api/v1/admin/assets/{asset_id}/enable", dependencies=[Depends(require_admin)])
+async def enable_asset(asset_id: int, db: Session = Depends(get_db)):
+    asset = db.get(Asset, asset_id)
+    if not asset:
+        raise HTTPException(status_code=404, detail="Asset not found.")
+    if asset.asset_type != AssetType.PAGE:
+        raise HTTPException(status_code=403, detail="Profile automation is not enabled.")
+    token_row = db.scalar(select(MetaToken).where(MetaToken.asset_external_id == asset.external_id))
+    if not token_row or token_row.token_type != "page":
+        raise HTTPException(status_code=409, detail="Page token is missing.")
+    required_scopes = {"pages_show_list", "pages_read_engagement", "pages_manage_posts"}
+    if not required_scopes.issubset(set(token_row.granted_scopes or [])) or "CREATE_CONTENT" not in set(token_row.page_tasks or []):
+        raise HTTPException(status_code=403, detail="Required permissions or CREATE_CONTENT task are missing.")
+    try:
+        remote = await graph_get("me", decrypt_token(token_row.token_ciphertext), {"fields": "id"})
+    except (RuntimeError, MetaOAuthError):
+        raise HTTPException(status_code=502, detail="Meta token check failed.")
+    if remote.get("id") != asset.external_id:
+        raise HTTPException(status_code=409, detail="Meta token does not match the selected Page.")
+    asset.is_enabled = True
+    db.add(AuditLog(actor="admin", action="asset.enable", resource_type="asset",
+        resource_id=str(asset.id), outcome="success", details={"asset_type": "page"}))
+    db.commit()
+    return {"id": asset.id, "is_enabled": True}
+
+@app.post("/api/v1/admin/assets/{asset_id}/disable", dependencies=[Depends(require_admin)])
+async def disable_asset(asset_id: int, db: Session = Depends(get_db)):
+    asset = db.get(Asset, asset_id)
+    if not asset:
+        raise HTTPException(status_code=404, detail="Asset not found.")
+    asset.is_enabled = False
+    db.add(AuditLog(actor="admin", action="asset.disable", resource_type="asset",
+        resource_id=str(asset.id), outcome="success", details={}))
+    db.commit()
+    return {"id": asset.id, "is_enabled": False}
+
 @app.get("/api/v1/admin/assets", dependencies=[Depends(require_admin)])
 async def list_assets(db: Session = Depends(get_db)):
     rows = db.scalars(select(Asset).order_by(Asset.id)).all()
@@ -311,8 +347,17 @@ async def create_draft(payload: DraftInput, db: Session = Depends(get_db)):
 
 @app.post("/api/v1/admin/jobs", dependencies=[Depends(require_admin)], status_code=202)
 async def create_job(payload: JobInput, db: Session = Depends(get_db)):
-    if payload.job_type not in {"research.request", "content.validate"}:
+    if payload.job_type not in {"research.request", "content.validate", "publish.content"}:
         raise HTTPException(status_code=422, detail="Unsupported job type.")
+    if payload.job_type == "publish.content":
+        if not settings.global_automation_enabled or not settings.publishing_enabled:
+            raise HTTPException(status_code=423, detail="Publishing is disabled by server safety switches.")
+        if not payload.payload.get("asset_id") or not payload.payload.get("content_id"):
+            raise HTTPException(status_code=422, detail="Publishing jobs require asset_id and content_id.")
+        target = db.get(Asset, int(payload.payload["asset_id"]))
+        content = db.get(ContentItem, int(payload.payload["content_id"]))
+        if not target or target.asset_type != AssetType.PAGE or not target.is_enabled or not content or content.status != "approved":
+            raise HTTPException(status_code=422, detail="Target Page or approved content is not eligible.")
     if payload.job_type == "research.request" and not str(payload.payload.get("query", "")).strip():
         raise HTTPException(status_code=422, detail="Research jobs require a query.")
     if payload.job_type == "content.validate" and not payload.payload.get("content_id"):
