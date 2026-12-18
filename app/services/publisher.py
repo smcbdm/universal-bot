@@ -25,6 +25,8 @@ async def publish_approved_text_post(db: Session, *, asset_id: int, content_id: 
     item = db.get(ContentItem, content_id)
     if not asset or not item:
         raise PublicationBlocked("asset_or_content_not_found")
+    if item.target_asset_ids and asset.external_id not in item.target_asset_ids:
+        raise PublicationBlocked("content_target_page_mismatch")
     sources = db.scalars(select(SourceRecord).where(SourceRecord.id.in_(item.source_ids))).all()
     rights = db.scalars(select(MediaRights).where(MediaRights.id.in_(item.media_right_ids))).all() if item.media_right_ids else []
     sources_ok = len(sources) == len(item.source_ids) and bool(sources) and all(
