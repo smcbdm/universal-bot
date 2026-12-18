@@ -6,6 +6,7 @@ import hashlib
 from datetime import datetime, timezone
 from sqlalchemy import select
 from app.database import SessionLocal
+from app.config import get_settings
 from app.models import Job, JobStatus, ContentItem, SourceRecord, MediaRights, WebhookEvent, Asset, AssetType, MetaToken, SystemControl, InteractionAction
 from app.queue import redis_client, ensure_consumer_group, STREAM, GROUP
 from app.search_provider import SearXNGProvider, SearchProviderError
