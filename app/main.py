@@ -2,6 +2,7 @@ from pathlib import Path
 import hashlib
 import secrets
 import json
+from urllib.parse import urlparse
 from datetime import datetime, timedelta, timezone
 from fastapi import FastAPI, Request, Response, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -495,10 +496,19 @@ async def verify_source(source_id: int, payload: SourceVerificationInput, db: Se
     row = db.get(SourceRecord, source_id)
     if not row:
         raise HTTPException(status_code=404, detail="Source not found.")
-    valid_urls = [u for u in payload.corroborating_source_urls if u.startswith("https://")]
+    primary_host = urlparse(row.canonical_url or row.url).hostname or ""
+    primary_host = primary_host.lower().removeprefix("www.")
+    valid_urls = []
+    distinct_hosts = set()
+    for candidate in payload.corroborating_source_urls:
+        parsed = urlparse(candidate)
+        host = (parsed.hostname or "").lower().removeprefix("www.")
+        if parsed.scheme == "https" and host and host != primary_host and host not in distinct_hosts:
+            valid_urls.append(candidate)
+            distinct_hosts.add(host)
     if payload.conflicts_found:
         status = "conflicting"
-    elif payload.primary_source_checked and valid_urls:
+    elif payload.primary_source_checked and distinct_hosts:
         status = "corroborated"
     elif payload.primary_source_checked:
         status = "primary_only"
