@@ -23,3 +23,8 @@ Mỗi cặp Page/nội dung có idempotency key duy nhất. Trước khi gửi r
 ## Dừng khẩn cấp
 
 Emergency stop tắt automation, publishing và interaction flags trong database. Server flags vẫn là khóa độc lập. Emergency stop không thể thu hồi request đã gửi đến Meta trước thời điểm dừng.
+
+
+## Tài liệu chính thức
+- Page Feed publishing: https://developers.facebook.com/docs/graph-api/reference/page/feed/
+- Page Photos publishing: https://developers.facebook.com/docs/graph-api/reference/page/photos/
