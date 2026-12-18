@@ -585,6 +585,8 @@ async def dispatch_job(job_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Job not found.")
     if job.status not in {JobStatus.PENDING, JobStatus.RETRY_WAIT}:
         raise HTTPException(status_code=409, detail="Only pending or retry-wait jobs can be dispatched.")
+    if job.scheduled_for and job.scheduled_for > datetime.now(timezone.utc):
+        raise HTTPException(status_code=409, detail="Scheduled job cannot be dispatched before its scheduled time.")
     try:
         await enqueue_job(job.id, job.job_type)
     except Exception as exc:
