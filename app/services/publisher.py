@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 import httpx
 from app.config import get_settings
-from app.models import Asset, AssetType, ContentItem, SourceRecord, MediaRights, MetaToken, Publication
+from app.models import Asset, ContentItem, SourceRecord, MediaRights, MetaToken, Publication, AuditLog
 from app.meta_client import MetaGraphClient, MetaAPIError
 from app.token_vault import decrypt_token
 from app.policy import can_publish
@@ -14,7 +14,7 @@ class PublicationBlocked(RuntimeError):
 class PublicationUncertain(RuntimeError):
     pass
 
-def publish_approved_text_post(db: Session, *, asset_id: int, content_id: int) -> Publication:
+async def publish_approved_text_post(db: Session, *, asset_id: int, content_id: int) -> Publication:
     settings = get_settings()
     if not settings.global_automation_enabled or not settings.publishing_enabled:
         raise PublicationBlocked("publishing_disabled")
@@ -52,12 +52,38 @@ def publish_approved_text_post(db: Session, *, asset_id: int, content_id: int) -
         platform_post_id="", error_code="")
     db.add(publication)
     db.commit()
-    token = decrypt_token(token_row.token_ciphertext)
+    try:
+        token = decrypt_token(token_row.token_ciphertext)
+    except RuntimeError as exc:
+        publication.status = "failed"
+        publication.error_code = "token_decryption_failed"
+        db.commit()
+        raise PublicationBlocked("token_decryption_failed") from exc
     client = MetaGraphClient(token)
     try:
-        result = _post_sync_placeholder()
-    except Exception:
-        raise
-
-def _post_sync_placeholder():
-    return None
+        result = await client.post(f"{asset.external_id}/feed", {"message": item.body})
+    except MetaAPIError as exc:
+        publication.status = "failed"
+        publication.error_code = "meta_api_rejected"
+        db.add(AuditLog(actor="worker", action="page.publish", resource_type="publication",
+            resource_id=str(publication.id), outcome="failed", details={"reason": "meta_api_rejected"}))
+        db.commit()
+        raise PublicationBlocked("meta_api_rejected") from exc
+    except (httpx.TimeoutException, httpx.ConnectError) as exc:
+        publication.status = "uncertain"
+        publication.error_code = "network_result_unknown"
+        db.commit()
+        raise PublicationUncertain("network_result_unknown_do_not_retry") from exc
+    post_id = result.get("id")
+    if not post_id:
+        publication.status = "uncertain"
+        publication.error_code = "meta_response_missing_post_id"
+        db.commit()
+        raise PublicationUncertain("meta_response_missing_post_id_do_not_retry")
+    publication.status = "published"
+    publication.platform_post_id = str(post_id)
+    publication.error_code = ""
+    db.add(AuditLog(actor="worker", action="page.publish", resource_type="publication",
+        resource_id=str(publication.id), outcome="success", details={"asset_id": asset.external_id, "post_id": str(post_id)}))
+    db.commit()
+    return publication
