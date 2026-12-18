@@ -160,7 +160,7 @@ async def admin_status(db: Session = Depends(get_db)):
     pages = db.scalar(select(func.count()).select_from(Asset).where(
         Asset.asset_type == AssetType.PAGE, Asset.is_enabled.is_(True))) or 0
     return {"application": settings.app_name, "environment": settings.app_env,
-            "meta_graph_version": settings.meta_graph_version, "publishing_enabled": False,
+            "meta_graph_version": settings.meta_graph_version, "publishing_enabled": settings.global_automation_enabled and settings.publishing_enabled,
             "connected_pages": pages,
             "note": "Publishing remains disabled until Meta integration is configured and tested."}
 
