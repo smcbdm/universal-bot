@@ -18,6 +18,7 @@ from app.services.content import content_fingerprint, validate_draft
 from app.services.research import SourceCandidate, normalize_source
 from app.meta_oauth import authorization_url, exchange_code, discover_account, MetaOAuthError
 from app.token_vault import encrypt_token, decrypt_token
+from app.queue import enqueue_job
 from app.meta_oauth import graph_get
 
 settings = get_settings()
@@ -62,6 +63,11 @@ class MediaRightsInput(BaseModel):
     license_url: str = Field(default="", max_length=2000)
     attribution_required: bool = True
     permission_evidence: str = Field(min_length=10, max_length=4000)
+
+class JobInput(BaseModel):
+    job_type: str
+    payload: dict = Field(default_factory=dict)
+    idempotency_key: str = Field(min_length=8, max_length=128)
 
 @app.post("/api/v1/admin/meta/oauth/start", dependencies=[Depends(require_admin)])
 async def start_meta_oauth(db: Session = Depends(get_db)):
@@ -301,6 +307,38 @@ async def create_draft(payload: DraftInput, db: Session = Depends(get_db)):
     db.commit()
     return {"id": row.id, "title": row.title, "status": row.status,
             "content_hash": row.content_hash}
+
+@app.post("/api/v1/admin/jobs", dependencies=[Depends(require_admin)], status_code=202)
+async def create_job(payload: JobInput, db: Session = Depends(get_db)):
+    if payload.job_type not in {"research.request", "content.validate"}:
+        raise HTTPException(status_code=422, detail="Unsupported job type.")
+    if payload.job_type == "research.request" and not str(payload.payload.get("query", "")).strip():
+        raise HTTPException(status_code=422, detail="Research jobs require a query.")
+    if payload.job_type == "content.validate" and not payload.payload.get("content_id"):
+        raise HTTPException(status_code=422, detail="Content validation jobs require content_id.")
+    existing = db.scalar(select(Job).where(Job.idempotency_key == payload.idempotency_key))
+    if existing:
+        return {"id": existing.id, "status": existing.status.value, "duplicate": True}
+    row = Job(job_type=payload.job_type, payload=payload.payload,
+              idempotency_key=payload.idempotency_key, status=JobStatus.QUEUED)
+    db.add(row)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        existing = db.scalar(select(Job).where(Job.idempotency_key == payload.idempotency_key))
+        if existing:
+            return {"id": existing.id, "status": existing.status.value, "duplicate": True}
+        raise HTTPException(status_code=409, detail="Could not create job.")
+    db.refresh(row)
+    try:
+        await enqueue_job(row.id, row.job_type)
+    except Exception as exc:
+        row.status = JobStatus.RETRY_WAIT
+        row.last_error_code = "queue_unavailable"
+        db.commit()
+        raise HTTPException(status_code=503, detail="Job saved but queue is unavailable; retry dispatch from operations.") from exc
+    return {"id": row.id, "status": row.status.value, "duplicate": False}
 
 @app.get("/api/v1/admin/jobs", dependencies=[Depends(require_admin)])
 async def list_jobs(db: Session = Depends(get_db), limit: int = 50):
