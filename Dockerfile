@@ -7,5 +7,7 @@ COPY app ./app
 COPY migrations ./migrations
 COPY alembic.ini .
 COPY frontend ./frontend
+RUN addgroup --system app && adduser --system --ingroup app app && chown -R app:app /srv/app
+USER app
 EXPOSE 8000
 CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
