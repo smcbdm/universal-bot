@@ -325,6 +325,10 @@ async def dispatch_due_jobs():
             Job.status.in_([JobStatus.PENDING, JobStatus.RETRY_WAIT, JobStatus.QUEUED]),
             Job.scheduled_for.is_not(None), Job.scheduled_for <= now
         ).order_by(Job.scheduled_for).limit(20)).all()
+        queue_retries = db.scalars(select(Job).where(
+            Job.status == JobStatus.RETRY_WAIT, Job.last_error_code == "queue_unavailable",
+            Job.scheduled_for.is_(None)).order_by(Job.created_at).limit(20)).all()
+        due.extend(queue_retries)
         for job in due:
             job.status = JobStatus.QUEUED
             dispatch_ids.append((job.id, job.job_type))
