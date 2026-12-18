@@ -16,7 +16,7 @@ Gán kết quả cho `META_ACCESS_TOKEN_ENCRYPTION_KEY`. Thay mật khẩu trong
 
 Không commit `.env`. Không gửi token hoặc App Secret qua issue/commit.
 
-## Khởi chạy
+## Khởi chạy môi trường phát triển
 
 ```bash
 docker compose up --build -d
@@ -57,3 +57,20 @@ Bật cờ server rồi khởi động lại container; sau đó dùng API quả
 ## Backup và cập nhật
 
 Backup PostgreSQL định kỳ, mã hóa bản backup và kiểm tra khôi phục. Trước khi cập nhật image, đọc migration mới và tạo backup. Không chạy nhiều bản API cùng migration song song nếu chưa có quy trình migration lock.
+
+## Production với HTTPS
+
+1. Trỏ bản ghi DNS của `DOMAIN` về máy chủ.
+2. Mở cổng TCP 80/443 và UDP 443 nếu dùng HTTP/3.
+3. Đặt `DOMAIN` và `CORS_ORIGINS=https://<domain>` trong `.env`; đặt `META_REDIRECT_URI=https://<domain>/api/v1/meta/oauth/callback`.
+4. Chạy:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.production.yml up --build -d
+```
+
+Caddy tự cấp và gia hạn chứng chỉ TLS. API không còn public port 8000 trong cấu hình production override. Dữ liệu chứng chỉ nằm trong Docker volumes.
+
+## Backup
+
+Tạo backup bằng `sh scripts/backup-postgres.sh`. Phục hồi bằng `sh scripts/restore-postgres.sh backups/<file>.dump`; thao tác restore yêu cầu xác nhận và thay thế dữ liệu hiện tại. Lưu backup ở nơi riêng, mã hóa và kiểm tra phục hồi định kỳ.
