@@ -10,7 +10,7 @@ class ChatCompletionsProvider:
     def __init__(self):
         self.settings = get_settings()
 
-    async def draft_content(self, *, query: str, sources: list[dict]) -> dict:
+    async def draft_content(self, *, query: str, sources: list[dict], editorial_context: dict | None = None) -> dict:
         s = self.settings
         if not s.ai_base_url or not s.ai_api_key or not s.ai_model:
             raise AIProviderError("ai_provider_not_configured")
@@ -28,7 +28,7 @@ class ChatCompletionsProvider:
             "evidence_map must be an array of objects with claim and source_ids. Every factual "
             "claim in the draft must map to one or more supplied source IDs. Write in Vietnamese."
         )
-        user_data = {"research_query": query, "sources": sources,
+        user_data = {"research_query": query, "editorial_context": editorial_context or {}, "sources": sources,
             "output_contract": {"title": "string", "body": "string",
                 "evidence_map": [{"claim": "string", "source_ids": [1]}]}}
         headers = {"Authorization": f"Bearer {s.ai_api_key}", "Content-Type": "application/json"}
