@@ -362,25 +362,29 @@ async def dispatch_due_jobs():
                     (not strategy.next_publish_at or strategy.next_publish_at <= now)):
                     candidates = db.scalars(select(ContentItem).where(
                         ContentItem.status == "approved").order_by(ContentItem.updated_at.desc()).limit(100)).all()
-                    selected = next((item for item in candidates
-                        if asset.external_id in (item.target_asset_ids or [])), None)
-                    if selected:
+                    selected = None
+                    for candidate in candidates:
+                        if asset.external_id not in (candidate.target_asset_ids or []):
+                            continue
                         previous = db.scalar(select(Publication).where(
                             Publication.asset_external_id == asset.external_id,
-                            Publication.content_id == selected.id))
+                            Publication.content_id == candidate.id))
                         if not previous:
-                            key_hash = hashlib.sha256(
-                                f"{strategy.id}:{asset.external_id}:{selected.id}:{now.date().isoformat()}".encode()
-                            ).hexdigest()
-                            idempotency = f"strategy-publish:{key_hash}"
-                            existing = db.scalar(select(Job).where(Job.idempotency_key == idempotency))
-                            if not existing:
-                                job = Job(job_type="publish.content",
-                                    payload={"asset_id": asset.id, "content_id": selected.id},
-                                    idempotency_key=idempotency, status=JobStatus.PENDING,
-                                    scheduled_for=now)
-                                db.add(job)
-                                db.flush()
+                            selected = candidate
+                            break
+                    if selected:
+                        key_hash = hashlib.sha256(
+                            f"{strategy.id}:{asset.external_id}:{selected.id}:{now.date().isoformat()}".encode()
+                        ).hexdigest()
+                        idempotency = f"strategy-publish:{key_hash}"
+                        existing = db.scalar(select(Job).where(Job.idempotency_key == idempotency))
+                        if not existing:
+                            job = Job(job_type="publish.content",
+                                payload={"asset_id": asset.id, "content_id": selected.id},
+                                idempotency_key=idempotency, status=JobStatus.PENDING,
+                                scheduled_for=now)
+                            db.add(job)
+                            db.flush()
                     strategy.next_publish_at = now + timedelta(hours=strategy.post_interval_hours)
         db.commit()
         for job_id, job_type in dispatch_ids:
