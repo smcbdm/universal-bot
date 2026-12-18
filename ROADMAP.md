@@ -1,5 +1,8 @@
 # Lộ trình phát triển Universal Bot
 
+> **Tài liệu tổng quan.** Kế hoạch điều hành chi tiết và trạng thái thực hiện được quản lý tại [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Khi tiếp tục dự án, đọc `CORE_PRINCIPLES.md` trước, sau đó đọc `IMPLEMENTATION_PLAN.md`; dùng tài liệu này để tra cứu tổng quan.
+
+
 ## 1. Mục tiêu và mô hình đã chốt
 
 Universal Bot quản lý một trang cá nhân Facebook chính và 8 fanpage, với một hệ thống AI trung tâm xử lý thông tin và điều phối hoạt động.
