@@ -12,13 +12,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.database import get_db
-from app.models import Asset, AssetType, ContentItem, SourceRecord, MediaRights, Job, JobStatus, AuditLog, OAuthState, MetaToken, SystemControl, WebhookEvent
+from app.models import Asset, AssetType, ContentItem, SourceRecord, MediaRights, Job, JobStatus, AuditLog, OAuthState, MetaToken, SystemControl, WebhookEvent, Publication, InteractionAction
 from app.security import require_admin, verify_meta_signature
 from app.services.content import content_fingerprint, validate_draft
 from app.services.research import SourceCandidate, normalize_source
 from app.meta_oauth import authorization_url, exchange_code, discover_account, MetaOAuthError
 from app.token_vault import encrypt_token, decrypt_token
-from app.queue import enqueue_job
+from app.queue import enqueue_job, redis_client
 from app.meta_oauth import graph_get
 from app.meta_client import MetaGraphClient, MetaAPIError
 
@@ -153,9 +153,22 @@ async def meta_oauth_callback(request: Request, db: Session = Depends(get_db)):
         db.rollback()
         raise HTTPException(status_code=502, detail="Meta OAuth exchange or asset discovery failed. Check server logs and app configuration.") from exc
 
-@app.get("/health")
-async def health():
+@app.get("/health/live")
+async def liveness():
     return {"status": "ok", "service": "universal-bot-api"}
+
+@app.get("/health")
+async def health(db: Session = Depends(get_db)):
+    client = redis_client()
+    try:
+        db.execute(select(1))
+        await client.ping()
+        return {"status": "ready", "database": "ok", "queue": "ok",
+                "service": "universal-bot-api"}
+    except Exception:
+        raise HTTPException(status_code=503, detail="A required service is unavailable.")
+    finally:
+        await client.aclose()
 
 @app.get("/api/v1/admin/status", dependencies=[Depends(require_admin)])
 async def admin_status(db: Session = Depends(get_db)):
@@ -589,6 +602,34 @@ async def list_publications(db: Session = Depends(get_db), limit: int = 50):
     return [{"id": x.id, "content_id": x.content_id, "asset_external_id": x.asset_external_id,
              "status": x.status, "platform_post_id": x.platform_post_id,
              "error_code": x.error_code, "created_at": x.created_at.isoformat()} for x in rows]
+
+@app.get("/api/v1/admin/analytics", dependencies=[Depends(require_admin)])
+async def admin_analytics(db: Session = Depends(get_db)):
+    def count(model, *conditions):
+        return db.scalar(select(func.count()).select_from(model).where(*conditions)) if conditions else db.scalar(select(func.count()).select_from(model))
+    job_groups = db.execute(select(Job.status, func.count()).group_by(Job.status)).all()
+    content_groups = db.execute(select(ContentItem.status, func.count()).group_by(ContentItem.status)).all()
+    return {
+        "assets": {"pages": count(Asset, Asset.asset_type == AssetType.PAGE),
+                   "enabled_pages": count(Asset, Asset.asset_type == AssetType.PAGE, Asset.is_enabled.is_(True)),
+                   "profiles": count(Asset, Asset.asset_type == AssetType.PROFILE)},
+        "content": {str(status): total for status, total in content_groups},
+        "jobs": {status.value: total for status, total in job_groups},
+        "publications": {status: count(Publication, Publication.status == status)
+                         for status in ["published", "failed", "uncertain", "submitting"]},
+        "interactions": {status: count(InteractionAction, InteractionAction.status == status)
+                         for status in ["published", "failed", "uncertain", "submitting"]},
+        "webhook_events": count(WebhookEvent)
+    }
+
+@app.get("/api/v1/admin/audit", dependencies=[Depends(require_admin)])
+async def list_audit_logs(db: Session = Depends(get_db), limit: int = 100):
+    limit = min(max(limit, 1), 200)
+    rows = db.scalars(select(AuditLog).order_by(AuditLog.created_at.desc()).limit(limit)).all()
+    return [{"id": x.id, "actor": x.actor, "action": x.action,
+             "resource_type": x.resource_type, "resource_id": x.resource_id,
+             "outcome": x.outcome, "details": x.details,
+             "created_at": x.created_at.isoformat()} for x in rows]
 
 @app.get("/api/v1/admin/jobs", dependencies=[Depends(require_admin)])
 async def list_jobs(db: Session = Depends(get_db), limit: int = 50):
