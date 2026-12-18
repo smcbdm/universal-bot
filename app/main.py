@@ -230,6 +230,22 @@ async def set_automation(enabled: bool, db: Session = Depends(get_db)):
     return {"automation_enabled": control.automation_enabled,
             "publishing_enabled": control.publishing_enabled}
 
+@app.post("/api/v1/admin/control/interaction", dependencies=[Depends(require_admin)])
+async def set_interaction(enabled: bool, db: Session = Depends(get_db)):
+    control = db.get(SystemControl, 1)
+    if not control:
+        control = SystemControl(id=1)
+        db.add(control)
+    if enabled and (control.emergency_stop or not control.automation_enabled):
+        raise HTTPException(status_code=423, detail="Automation must be resumed and enabled first.")
+    if enabled and not settings.interaction_enabled:
+        raise HTTPException(status_code=423, detail="INTERACTION_ENABLED is disabled on the server.")
+    control.interaction_enabled = enabled
+    db.add(AuditLog(actor="admin", action="system.interaction_toggle", resource_type="system",
+        resource_id="1", outcome="success", details={"enabled": enabled}))
+    db.commit()
+    return {"interaction_enabled": control.interaction_enabled}
+
 @app.post("/api/v1/admin/control/publishing", dependencies=[Depends(require_admin)])
 async def set_publishing(enabled: bool, db: Session = Depends(get_db)):
     control = db.get(SystemControl, 1)
