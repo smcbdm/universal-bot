@@ -50,4 +50,4 @@ Nhánh lỗi: `RETRY_WAIT → FAILED`; lỗi quyền hoặc chính sách chuyể
 2. Worker chỉ xét bài do chính Page đích đăng và thuộc các Page đã kết nối.
 3. AI tạo bình luận có nội dung cụ thể; nếu không có đóng góp thực chất thì bỏ qua.
 4. Chọn một Page nguồn theo cơ chế luân phiên xác định; giới hạn tối đa 5 bình luận/Page/24 giờ và một bình luận/Page nguồn trên mỗi bài.
-5. Comment API chỉ chạy khi Page đích có MODERATE task, Page token có quyền phù hợp và interaction switches đang bật.
+5. Comment API chỉ chạy khi Page nguồn và Page đích đều có MODERATE task, Page token có quyền phù hợp và interaction switches đang bật.
