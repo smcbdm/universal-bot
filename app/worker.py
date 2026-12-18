@@ -4,7 +4,7 @@ import logging
 import os
 from sqlalchemy import select
 from app.database import SessionLocal
-from app.models import Job, JobStatus, ContentItem, SourceRecord, MediaRights
+from app.models import Job, JobStatus, ContentItem, SourceRecord, MediaRights, WebhookEvent
 from app.queue import redis_client, ensure_consumer_group, STREAM, GROUP
 from app.search_provider import SearXNGProvider, SearchProviderError
 from app.services.publisher import publish_approved_text_post, PublicationBlocked, PublicationUncertain
@@ -44,6 +44,21 @@ async def process_job(job_id: int, job_type: str) -> None:
                     item.status = "ready_for_review"
                     job.status = JobStatus.SUCCEEDED
                     job.last_error_code = ""
+        elif job_type == "meta.feed_event":
+            event_id = int(job.payload.get("event_id", 0))
+            event = db.get(WebhookEvent, event_id)
+            if not event:
+                job.status = JobStatus.BLOCKED
+                job.last_error_code = "webhook_event_not_found"
+            else:
+                entries = event.payload.get("entry", [])
+                feed_changes = sum(1 for entry in entries for change in entry.get("changes", [])
+                                   if change.get("field") == "feed")
+                event.status = "processed"
+                event.processed_at = __import__("datetime").datetime.now(__import__("datetime").timezone.utc)
+                job.payload = {**job.payload, "feed_changes": feed_changes}
+                job.status = JobStatus.SUCCEEDED
+                job.last_error_code = ""
         elif job_type == "content.draft":
             source_ids = job.payload.get("source_ids", [])
             source_rows = db.scalars(select(SourceRecord).where(SourceRecord.id.in_(source_ids))).all() if source_ids else []
