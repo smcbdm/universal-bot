@@ -2,7 +2,6 @@ from pathlib import Path
 import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
-from fastapi.responses import RedirectResponse
 from fastapi import FastAPI, Request, Response, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -443,8 +442,21 @@ async def create_job(payload: JobInput, db: Session = Depends(get_db)):
             raise HTTPException(status_code=422, detail="Target Page or approved content is not eligible.")
     if payload.job_type == "research.request" and not str(payload.payload.get("query", "")).strip():
         raise HTTPException(status_code=422, detail="Research jobs require a query.")
-    if payload.job_type == "content.validate" and not payload.payload.get("content_id"):
-        raise HTTPException(status_code=422, detail="Content validation jobs require content_id.")
+    if payload.job_type == "content.validate":
+        try:
+            validation_content_id = int(payload.payload.get("content_id", 0))
+        except (TypeError, ValueError):
+            validation_content_id = 0
+        if validation_content_id <= 0 or not db.get(ContentItem, validation_content_id):
+            raise HTTPException(status_code=422, detail="Content validation jobs require an existing content_id.")
+    if payload.job_type == "publish.content":
+        try:
+            target_asset_id = int(payload.payload["asset_id"])
+            target_content_id = int(payload.payload["content_id"])
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=422, detail="asset_id and content_id must be integers.")
+        if target_asset_id <= 0 or target_content_id <= 0:
+            raise HTTPException(status_code=422, detail="asset_id and content_id must be positive integers.")
     existing = db.scalar(select(Job).where(Job.idempotency_key == payload.idempotency_key))
     if existing:
         if existing.job_type != payload.job_type or existing.payload != payload.payload:
@@ -489,6 +501,31 @@ async def approve_content(content_id: int, db: Session = Depends(get_db)):
         resource_id=str(item.id), outcome="success", details={"source_count": len(sources), "media_count": len(rights)}))
     db.commit()
     return {"id": item.id, "status": item.status}
+
+@app.post("/api/v1/admin/jobs/{job_id}/dispatch", dependencies=[Depends(require_admin)])
+async def dispatch_job(job_id: int, db: Session = Depends(get_db)):
+    job = db.get(Job, job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found.")
+    if job.status not in {JobStatus.PENDING, JobStatus.RETRY_WAIT}:
+        raise HTTPException(status_code=409, detail="Only pending or retry-wait jobs can be dispatched.")
+    try:
+        await enqueue_job(job.id, job.job_type)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Queue is unavailable.") from exc
+    job.status = JobStatus.QUEUED
+    job.last_error_code = ""
+    db.commit()
+    return {"id": job.id, "status": job.status.value}
+
+@app.get("/api/v1/admin/publications", dependencies=[Depends(require_admin)])
+async def list_publications(db: Session = Depends(get_db), limit: int = 50):
+    from app.models import Publication
+    limit = min(max(limit, 1), 100)
+    rows = db.scalars(select(Publication).order_by(Publication.created_at.desc()).limit(limit)).all()
+    return [{"id": x.id, "content_id": x.content_id, "asset_external_id": x.asset_external_id,
+             "status": x.status, "platform_post_id": x.platform_post_id,
+             "error_code": x.error_code, "created_at": x.created_at.isoformat()} for x in rows]
 
 @app.get("/api/v1/admin/jobs", dependencies=[Depends(require_admin)])
 async def list_jobs(db: Session = Depends(get_db), limit: int = 50):
