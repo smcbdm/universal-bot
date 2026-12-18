@@ -186,16 +186,20 @@ async def health(db: Session = Depends(get_db)):
 
 @app.get("/api/v1/admin/status", dependencies=[Depends(require_admin)])
 async def admin_status(db: Session = Depends(get_db)):
-    pages = db.scalar(select(func.count()).select_from(Asset).where(
+    enabled_pages = db.scalar(select(func.count()).select_from(Asset).where(
         Asset.asset_type == AssetType.PAGE, Asset.is_enabled.is_(True))) or 0
+    total_pages = db.scalar(select(func.count()).select_from(Asset).where(Asset.asset_type == AssetType.PAGE)) or 0
+    profiles = db.scalar(select(func.count()).select_from(Asset).where(Asset.asset_type == AssetType.PROFILE)) or 0
     control = db.get(SystemControl, 1)
     return {"application": settings.app_name, "environment": settings.app_env,
             "meta_graph_version": settings.meta_graph_version,
-            "global_automation_enabled": bool(control and control.automation_enabled and not control.emergency_stop),
+            "global_automation_enabled": bool(control and control.automation_enabled and not control.emergency_stop and settings.global_automation_enabled),
             "publishing_enabled": bool(control and control.publishing_enabled and control.automation_enabled and not control.emergency_stop and settings.global_automation_enabled and settings.publishing_enabled),
+            "interaction_enabled": bool(control and control.interaction_enabled and control.automation_enabled and not control.emergency_stop and settings.global_automation_enabled and settings.interaction_enabled),
             "emergency_stop": not control or control.emergency_stop,
-            "interaction_enabled": bool(control and control.interaction_enabled and control.automation_enabled and not control.emergency_stop and settings.interaction_enabled),
-            "connected_pages": pages}
+            "connected_pages": enabled_pages, "total_pages": total_pages,
+            "connected_profiles": profiles,
+            "ai_provider_configured": bool(settings.ai_base_url and settings.ai_api_key and settings.ai_model)}
 
 @app.get("/api/v1/admin/control", dependencies=[Depends(require_admin)])
 async def get_system_control(db: Session = Depends(get_db)):
