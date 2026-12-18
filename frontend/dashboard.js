@@ -233,3 +233,12 @@ async function loadAudit(){
 document.getElementById("load-analytics").addEventListener("click",loadAnalytics);
 document.getElementById("load-jobs").addEventListener("click",loadJobs);
 document.getElementById("load-audit").addEventListener("click",loadAudit);
+
+async function loadInsights(){
+ const id=Number(document.getElementById("page-select").value);if(!id)return;
+ const period=document.getElementById("insights-period").value;
+ const box=document.getElementById("insights-list");box.textContent="Đang tải Page Insights…";
+ try{const data=await adminGet("/api/v1/admin/assets/"+id+"/insights?period="+encodeURIComponent(period));box.textContent=JSON.stringify(data,null,2);}
+ catch(e){box.textContent="Không tải được Insights: "+e.message;}
+}
+document.getElementById("load-insights").addEventListener("click",loadInsights);
