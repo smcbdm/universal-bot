@@ -122,3 +122,17 @@ Nguồn bổ sung:
 - https://developers.facebook.com/docs/graph-api/webhooks/getting-started/webhooks-for-pages
 - https://developers.facebook.com/docs/graph-api/reference/page/subscribed_apps
 - https://developers.facebook.com/docs/graph-api/reference/v27.0/object/comments/
+
+
+## Bổ sung khảo sát User Webhooks và User Feed (2026-12-19)
+
+- User Webhooks hỗ trợ object `user` và field `feed`; app subscription có thể được tạo qua `/{app-id}/subscriptions` bằng App access token, callback HTTPS và verify token.
+- User Webhook chỉ có hiệu lực với người dùng đã cài/ủy quyền app và chỉ gửi dữ liệu khi app có permission tương ứng, người dùng đã cấp quyền. Ở Development mode, chỉ nhận các sự kiện thử nghiệm hoặc từ người có vai trò trên app.
+- `GET /{user-id}/feed` có thể đọc feed khi đáp ứng quyền; `user_posts` là permission liên quan. Tuy nhiên `/{user-id}/feed` không hỗ trợ Creating hoặc Updating. Vì vậy Profile chính vẫn do người dùng đăng thủ công.
+- Hệ thống đã bổ sung luồng nhận User feed Webhooks và thử lấy chi tiết bài viết qua user token. Chỉ coi là hoạt động sau khi Meta cấp `user_posts`, app được cấu hình đúng và thử nghiệm thực tế.
+
+Nguồn bổ sung:
+- https://developers.facebook.com/docs/graph-api/webhooks/reference/user/
+- https://developers.facebook.com/docs/graph-api/webhooks/subscriptions-edge/
+- https://developers.facebook.com/docs/graph-api/reference/user/feed/
+- https://developers.facebook.com/docs/graph-api/reference/v27.0/post/
