@@ -69,7 +69,7 @@ async def publish_approved_text_post(db: Session, *, asset_id: int, content_id: 
             resource_id=str(publication.id), outcome="failed", details={"reason": "meta_api_rejected"}))
         db.commit()
         raise PublicationBlocked("meta_api_rejected") from exc
-    except (httpx.TimeoutException, httpx.ConnectError) as exc:
+    except httpx.TransportError as exc:
         publication.status = "uncertain"
         publication.error_code = "network_result_unknown"
         db.commit()
