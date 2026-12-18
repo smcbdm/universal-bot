@@ -4,7 +4,7 @@ import logging
 import os
 from sqlalchemy import select
 from app.database import SessionLocal
-from app.models import Job, JobStatus, ContentItem, SourceRecord
+from app.models import Job, JobStatus, ContentItem, SourceRecord, MediaRights
 from app.queue import redis_client, ensure_consumer_group, STREAM, GROUP
 
 logging.basicConfig(level=logging.INFO)
@@ -28,9 +28,13 @@ def process_job(job_id: int, job_type: str) -> None:
                 job.last_error_code = "content_not_found"
             else:
                 sources = db.scalars(select(SourceRecord).where(SourceRecord.id.in_(item.source_ids))).all()
+                rights = db.scalars(select(MediaRights).where(MediaRights.id.in_(item.media_right_ids))).all() if item.media_right_ids else []
                 if not sources or any((s.verification or {}).get("status") != "corroborated" for s in sources):
                     job.status = JobStatus.BLOCKED
                     job.last_error_code = "sources_not_corroborated"
+                elif len(rights) != len(item.media_right_ids) or any(not r.approved_for_publication for r in rights):
+                    job.status = JobStatus.BLOCKED
+                    job.last_error_code = "media_rights_not_approved"
                 else:
                     item.status = "ready_for_review"
                     job.status = JobStatus.SUCCEEDED
