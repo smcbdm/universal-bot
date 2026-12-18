@@ -27,7 +27,7 @@
 | Đọc bình luận Page post | Không kết luận cho Profile từ tài liệu Page. | **CÓ ĐIỀU KIỆN.** Có endpoint đọc comments của Page post; quyền và Page task phụ thuộc trường dữ liệu. | Có thể xây dựng luồng đọc bình luận cho Page đã cấp quyền. |
 | Tạo bình luận Page-to-Page | **CHƯA ĐỦ CĂN CỨ** trong vai trò Profile. | **CHƯA ĐỦ CĂN CỨ** cho trường hợp Page A đăng bình luận lên bài Page B. Tài liệu Page Post Comments được tra cứu mô tả đọc và ghi rõ endpoint đó không hỗ trợ Creating. | Không tự động bình luận chéo cho đến khi xác minh được endpoint tạo comment phù hợp với chính xác loại token và đối tượng. |
 | Messenger | Không áp dụng cho Profile cá nhân như một Page sender. | **CÓ ĐIỀU KIỆN.** Messenger Send API dùng Page access token và yêu cầu người nhận đã cho phép/khởi tạo hội thoại; phải tuân thủ chính sách cửa sổ nhắn tin và loại thông điệp. | Có thể thiết kế module Messenger riêng; không dùng để gửi tin nhắn hàng loạt tùy ý. |
-| Đọc số liệu Page | **CHƯA ĐỦ CĂN CỨ** trong phạm vi khảo sát này. | **CÓ ĐIỀU KIỆN.** Phụ thuộc Insights endpoint, quyền và loại Page/content. | Xác minh riêng danh mục metrics trước khi xây Analytics Engine. |
+| Đọc Page Insights | Không áp dụng cho Profile cá nhân trong mô hình hiện tại. | **CÓ ĐIỀU KIỆN.** Page access token, `read_insights`, `pages_read_engagement` và Page task `ANALYZE`. Dữ liệu Insights chỉ có cho Page đạt ngưỡng tối thiểu 100 likes; phần lớn metrics cập nhật mỗi 24 giờ, truy vấn since/until tối đa 90 ngày. | Dashboard hiện đọc `page_post_engagements` và `page_impressions` trong 30 ngày; không dùng metrics đã deprecated. |
 
 ## 3. Kết luận kiến trúc
 
