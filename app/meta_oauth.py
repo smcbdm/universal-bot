@@ -21,8 +21,11 @@ def authorization_url(state: str) -> str:
 async def _token_request(params: dict) -> dict:
     s = get_settings()
     url = f"https://graph.facebook.com/{s.meta_graph_version}/oauth/access_token"
-    async with httpx.AsyncClient(timeout=httpx.Timeout(20.0)) as client:
-        response = await client.get(url, params=params)
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(20.0)) as client:
+            response = await client.get(url, params=params)
+    except httpx.TransportError:
+        raise MetaOAuthError("Meta OAuth network request failed.") from None
     try:
         data = response.json()
     except ValueError as exc:
@@ -51,8 +54,11 @@ async def graph_get(path: str, access_token: str, params: dict | None = None) ->
     query = dict(params or {})
     query["access_token"] = access_token
     url = f"https://graph.facebook.com/{s.meta_graph_version}/{path.lstrip('/')}"
-    async with httpx.AsyncClient(timeout=httpx.Timeout(20.0)) as client:
-        response = await client.get(url, params=query)
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(20.0)) as client:
+            response = await client.get(url, params=query)
+    except httpx.TransportError:
+        raise MetaOAuthError("Meta Graph API network request failed.") from None
     try:
         data = response.json()
     except ValueError as exc:
