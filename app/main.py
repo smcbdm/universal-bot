@@ -191,6 +191,12 @@ async def admin_status(db: Session = Depends(get_db)):
     total_pages = db.scalar(select(func.count()).select_from(Asset).where(Asset.asset_type == AssetType.PAGE)) or 0
     profiles = db.scalar(select(func.count()).select_from(Asset).where(Asset.asset_type == AssetType.PROFILE)) or 0
     control = db.get(SystemControl, 1)
+    queue = redis_client()
+    try:
+        worker_heartbeat = await queue.get("worker:heartbeat")
+    finally:
+        await queue.aclose()
+    worker_alive = bool(worker_heartbeat)
     return {"application": settings.app_name, "environment": settings.app_env,
             "meta_graph_version": settings.meta_graph_version,
             "global_automation_enabled": bool(control and control.automation_enabled and not control.emergency_stop and settings.global_automation_enabled),
@@ -198,7 +204,7 @@ async def admin_status(db: Session = Depends(get_db)):
             "interaction_enabled": bool(control and control.interaction_enabled and control.automation_enabled and not control.emergency_stop and settings.global_automation_enabled and settings.interaction_enabled),
             "emergency_stop": not control or control.emergency_stop,
             "connected_pages": enabled_pages, "total_pages": total_pages,
-            "connected_profiles": profiles,
+            "connected_profiles": profiles, "worker_alive": worker_alive,
             "ai_provider_configured": bool(settings.ai_base_url and settings.ai_api_key and settings.ai_model)}
 
 @app.get("/api/v1/admin/control", dependencies=[Depends(require_admin)])
