@@ -297,6 +297,7 @@ async def create_draft(payload: DraftInput, db: Session = Depends(get_db)):
     if errors:
         raise HTTPException(status_code=422, detail={"validation_errors": errors})
     row = ContentItem(title=payload.title, body=payload.body, source_ids=payload.source_ids,
+                      media_right_ids=payload.media_right_ids,
                       content_hash=content_fingerprint(payload.title, payload.body), status="draft")
     db.add(row)
     db.commit()
@@ -339,6 +340,25 @@ async def create_job(payload: JobInput, db: Session = Depends(get_db)):
         db.commit()
         raise HTTPException(status_code=503, detail="Job saved but queue is unavailable; retry dispatch from operations.") from exc
     return {"id": row.id, "status": row.status.value, "duplicate": False}
+
+@app.post("/api/v1/admin/content/{content_id}/approve", dependencies=[Depends(require_admin)])
+async def approve_content(content_id: int, db: Session = Depends(get_db)):
+    item = db.get(ContentItem, content_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Content not found.")
+    if item.status != "ready_for_review":
+        raise HTTPException(status_code=409, detail="Content must pass automated validation before approval.")
+    sources = db.scalars(select(SourceRecord).where(SourceRecord.id.in_(item.source_ids))).all()
+    rights = db.scalars(select(MediaRights).where(MediaRights.id.in_(item.media_right_ids))).all() if item.media_right_ids else []
+    if len(sources) != len(item.source_ids) or any((s.verification or {}).get("status") != "corroborated" for s in sources):
+        raise HTTPException(status_code=422, detail="Source verification is incomplete.")
+    if len(rights) != len(item.media_right_ids) or any(not r.approved_for_publication for r in rights):
+        raise HTTPException(status_code=422, detail="Media rights approval is incomplete.")
+    item.status = "approved"
+    db.add(AuditLog(actor="admin", action="content.approve", resource_type="content",
+        resource_id=str(item.id), outcome="success", details={"source_count": len(sources), "media_count": len(rights)}))
+    db.commit()
+    return {"id": item.id, "status": item.status}
 
 @app.get("/api/v1/admin/jobs", dependencies=[Depends(require_admin)])
 async def list_jobs(db: Session = Depends(get_db), limit: int = 50):
