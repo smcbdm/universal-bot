@@ -21,6 +21,6 @@ jobs:
       - name: Check dashboard JavaScript
         run: node --check frontend/dashboard.js
       - name: Validate Compose configuration
-        run: cp .env.example .env && docker compose config --quiet
+        run: cp .env.example .env && docker compose config --quiet && docker compose -f docker-compose.yml -f docker-compose.production.yml config --quiet
       - name: Run tests
         run: python -m pytest -q
