@@ -2,14 +2,17 @@
 import asyncio
 import logging
 import os
+import hashlib
+from datetime import datetime, timezone
 from sqlalchemy import select
 from app.database import SessionLocal
-from app.models import Job, JobStatus, ContentItem, SourceRecord, MediaRights, WebhookEvent
+from app.models import Job, JobStatus, ContentItem, SourceRecord, MediaRights, WebhookEvent, Asset, AssetType, MetaToken, SystemControl, InteractionAction
 from app.queue import redis_client, ensure_consumer_group, STREAM, GROUP
 from app.search_provider import SearXNGProvider, SearchProviderError
 from app.services.publisher import publish_approved_text_post, PublicationBlocked, PublicationUncertain
 from app.ai_provider import ChatCompletionsProvider, AIProviderError
 from app.services.content import content_fingerprint
+from app.services.interactions import create_page_comment, InteractionBlocked, InteractionUncertain
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("universal_bot.worker")
@@ -51,14 +54,94 @@ async def process_job(job_id: int, job_type: str) -> None:
                 job.status = JobStatus.BLOCKED
                 job.last_error_code = "webhook_event_not_found"
             else:
-                entries = event.payload.get("entry", [])
-                feed_changes = sum(1 for entry in entries for change in entry.get("changes", [])
-                                   if change.get("field") == "feed")
+                generated = 0
+                control = db.get(SystemControl, 1)
+                if (control and not control.emergency_stop and control.automation_enabled and
+                    control.interaction_enabled and get_settings().global_automation_enabled and
+                    get_settings().interaction_enabled):
+                    for entry in event.payload.get("entry", []):
+                        target = db.scalar(select(Asset).where(
+                            Asset.external_id == str(entry.get("id", "")),
+                            Asset.asset_type == AssetType.PAGE, Asset.is_enabled.is_(True)))
+                        if not target:
+                            continue
+                        target_token = db.scalar(select(MetaToken).where(
+                            MetaToken.asset_external_id == target.external_id))
+                        if not target_token or "MODERATE" not in set(target_token.page_tasks or []):
+                            continue
+                        owner_id = (target.permission_snapshot or {}).get("connected_user_id")
+                        if not owner_id:
+                            continue
+                        source_pages = db.scalars(select(Asset).where(
+                            Asset.asset_type == AssetType.PAGE, Asset.is_enabled.is_(True),
+                            Asset.external_id != target.external_id)).all()
+                        eligible = []
+                        for source in source_pages:
+                            if (source.permission_snapshot or {}).get("connected_user_id") != owner_id:
+                                continue
+                            source_token = db.scalar(select(MetaToken).where(
+                                MetaToken.asset_external_id == source.external_id))
+                            if (source_token and "pages_manage_engagement" in set(source_token.granted_scopes or [])
+                                and "MODERATE" in set(target_token.page_tasks or [])):
+                                eligible.append(source)
+                        if not eligible:
+                            continue
+                        for change in entry.get("changes", []):
+                            value = change.get("value", {})
+                            if change.get("field") != "feed" or value.get("item") != "post" or value.get("verb") != "add":
+                                continue
+                            post_id = str(value.get("post_id", ""))
+                            post_text = str(value.get("message", "")).strip()
+                            if not post_id.startswith(target.external_id + "_") or len(post_text) < 20:
+                                continue
+                            source = eligible[int(hashlib.sha256(post_id.encode()).hexdigest(), 16) % len(eligible)]
+                            try:
+                                suggestion = await ChatCompletionsProvider().draft_comment(
+                                    post_message=post_text, source_page_name=source.name,
+                                    target_page_name=target.name)
+                            except AIProviderError:
+                                continue
+                            if suggestion["skip"]:
+                                continue
+                            key = hashlib.sha256(f"{source.external_id}:{post_id}".encode()).hexdigest()
+                            exists = db.scalar(select(InteractionAction).where(
+                                InteractionAction.idempotency_key == key))
+                            if exists:
+                                continue
+                            comment_job = Job(job_type="comment.create",
+                                payload={"source_asset_id": source.id, "target_asset_id": target.id,
+                                         "target_post_id": post_id, "message": suggestion["comment"]},
+                                idempotency_key=f"comment:{key}", status=JobStatus.QUEUED)
+                            db.add(comment_job)
+                            db.flush()
+                            try:
+                                await enqueue_job(comment_job.id, comment_job.job_type)
+                            except Exception:
+                                comment_job.status = JobStatus.RETRY_WAIT
+                                comment_job.last_error_code = "queue_unavailable"
+                            generated += 1
                 event.status = "processed"
-                event.processed_at = __import__("datetime").datetime.now(__import__("datetime").timezone.utc)
-                job.payload = {**job.payload, "feed_changes": feed_changes}
+                event.processed_at = datetime.now(timezone.utc)
+                job.payload = {**job.payload, "comment_jobs_created": generated}
                 job.status = JobStatus.SUCCEEDED
                 job.last_error_code = ""
+        elif job_type == "comment.create":
+            try:
+                action = await create_page_comment(db,
+                    source_asset_id=int(job.payload["source_asset_id"]),
+                    target_asset_id=int(job.payload["target_asset_id"]),
+                    target_post_id=str(job.payload["target_post_id"]),
+                    message=str(job.payload["message"]))
+                job.status = JobStatus.SUCCEEDED
+                job.payload = {**job.payload, "interaction_id": action.id,
+                               "platform_action_id": action.platform_action_id}
+                job.last_error_code = ""
+            except InteractionBlocked as exc:
+                job.status = JobStatus.BLOCKED
+                job.last_error_code = str(exc)[:64]
+            except InteractionUncertain as exc:
+                job.status = JobStatus.FAILED
+                job.last_error_code = str(exc)[:64]
         elif job_type == "content.draft":
             source_ids = job.payload.get("source_ids", [])
             source_rows = db.scalars(select(SourceRecord).where(SourceRecord.id.in_(source_ids))).all() if source_ids else []
