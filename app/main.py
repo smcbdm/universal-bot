@@ -109,7 +109,7 @@ async def meta_oauth_callback(request: Request, db: Session = Depends(get_db)):
             profile = Asset(external_id=me["id"], name=me.get("name", "Facebook Profile"),
                             asset_type=AssetType.PROFILE, is_enabled=False, permission_snapshot={})
             db.add(profile)
-        profile.permission_snapshot = {"granted_scopes": permissions, "source": "oauth"}
+        profile.permission_snapshot = {"granted_scopes": permissions, "source": "oauth", "connected_user_id": me["id"]}
         profile_token = db.scalar(select(MetaToken).where(MetaToken.asset_external_id == me["id"]))
         if profile_token is None:
             profile_token = MetaToken(asset_external_id=me["id"], token_ciphertext=encrypt_token(user_token),
