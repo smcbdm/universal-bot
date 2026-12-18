@@ -135,7 +135,7 @@ Nếu phát sinh sự cố ghi repository hoặc trở ngại kỹ thuật, lậ
 
 ## Giai đoạn 1 — Đặc tả yêu cầu và kiến trúc hệ thống
 
-**Trạng thái:** CHƯA THỰC HIỆN
+**Trạng thái:** ĐANG THỰC HIỆN
 
 **Mục tiêu:** Chuyển ba nguyên tắc vận hành thành yêu cầu chức năng, phi chức năng và kiến trúc có thể kiểm thử.
 
@@ -182,7 +182,7 @@ Nếu phát sinh sự cố ghi repository hoặc trở ngại kỹ thuật, lậ
 
 ## Giai đoạn 2 — Hạ tầng, dữ liệu và nền tảng vận hành
 
-**Trạng thái:** CHƯA THỰC HIỆN
+**Trạng thái:** ĐANG THỰC HIỆN
 
 **Mục tiêu:** Chuẩn bị môi trường máy chủ và nền tảng dữ liệu để các thành phần có thể chạy liên tục, độc lập với thiết bị của người dùng.
 
@@ -663,8 +663,8 @@ Khi một quyết định cần thiết cho đầu việc hiện tại, chuyển
 | Giai đoạn | Nội dung | Trạng thái |
 |---|---|---|
 | 0 | Khảo sát khả năng tích hợp Meta | ĐANG THỰC HIỆN |
-| 1 | Đặc tả yêu cầu và kiến trúc | CHƯA THỰC HIỆN |
-| 2 | Hạ tầng, dữ liệu và nền tảng vận hành | CHƯA THỰC HIỆN |
+| 1 | Đặc tả yêu cầu và kiến trúc | ĐANG THỰC HIỆN |
+| 2 | Hạ tầng, dữ liệu và nền tảng vận hành | ĐANG THỰC HIỆN |
 | 3 | Kết nối Meta và quản lý tài sản | CHƯA THỰC HIỆN |
 | 4 | Dashboard quản trị | CHƯA THỰC HIỆN |
 | 5 | AI trung tâm và bộ điều phối | CHƯA THỰC HIỆN |
