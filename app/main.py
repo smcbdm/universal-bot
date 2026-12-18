@@ -400,6 +400,14 @@ async def create_asset(payload: AssetInput, db: Session = Depends(get_db)):
     return {"id": row.id, "external_id": row.external_id, "name": row.name,
             "asset_type": row.asset_type.value, "is_enabled": row.is_enabled}
 
+@app.get("/api/v1/admin/sources", dependencies=[Depends(require_admin)])
+async def list_sources(db: Session = Depends(get_db), limit: int = 100):
+    limit = min(max(limit, 1), 200)
+    rows = db.scalars(select(SourceRecord).order_by(SourceRecord.accessed_at.desc()).limit(limit)).all()
+    return [{"id": x.id, "url": x.url, "title": x.title, "publisher": x.publisher,
+             "author": x.author, "verification": x.verification,
+             "accessed_at": x.accessed_at.isoformat()} for x in rows]
+
 @app.post("/api/v1/admin/sources", dependencies=[Depends(require_admin)], status_code=201)
 async def create_source(payload: SourceInput, db: Session = Depends(get_db)):
     try:
