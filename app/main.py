@@ -427,7 +427,7 @@ async def create_draft(payload: DraftInput, db: Session = Depends(get_db)):
 
 @app.post("/api/v1/admin/jobs", dependencies=[Depends(require_admin)], status_code=202)
 async def create_job(payload: JobInput, db: Session = Depends(get_db)):
-    if payload.job_type not in {"research.request", "content.validate", "publish.content"}:
+    if payload.job_type not in {"research.request", "content.draft", "content.validate", "publish.content"}:
         raise HTTPException(status_code=422, detail="Unsupported job type.")
     if payload.job_type == "publish.content":
         control = db.get(SystemControl, 1)
@@ -449,6 +449,19 @@ async def create_job(payload: JobInput, db: Session = Depends(get_db)):
             raise HTTPException(status_code=422, detail="Target Page or approved content is not eligible.")
     if payload.job_type == "research.request" and not str(payload.payload.get("query", "")).strip():
         raise HTTPException(status_code=422, detail="Research jobs require a query.")
+    if payload.job_type == "content.draft":
+        query = str(payload.payload.get("query", "")).strip()
+        source_ids = payload.payload.get("source_ids", [])
+        if not query or not isinstance(source_ids, list) or not source_ids:
+            raise HTTPException(status_code=422, detail="Draft jobs require a query and source_ids.")
+        try:
+            source_ids = [int(value) for value in source_ids]
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=422, detail="source_ids must be integer IDs.")
+        source_rows = db.scalars(select(SourceRecord.id).where(SourceRecord.id.in_(source_ids))).all()
+        if set(source_rows) != set(source_ids):
+            raise HTTPException(status_code=422, detail="One or more source IDs do not exist.")
+        payload.payload["source_ids"] = source_ids
     if payload.job_type == "content.validate":
         try:
             validation_content_id = int(payload.payload.get("content_id", 0))
