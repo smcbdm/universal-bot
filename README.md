@@ -12,13 +12,13 @@ Personal AI automation platform. Phase 1 foundation.
 - Initial database schema
 - Vitest unit tests and GitHub Actions CI
 
-## Channel interpretation
-The system has three adapters:
-1. Facebook Page events (for example, Page comments and page-level events where approved)
-2. Facebook Messenger conversations
-3. Instagram Direct conversations
+## Product scope
 
-Facebook Page and Messenger are related Meta products, but they are modeled as separate event/message capabilities. Instagram is a separate adapter. All adapters normalize events into the same internal conversation model.
+Universal Bot operates Facebook Pages through Meta's official platform APIs. One primary Facebook account connects through OAuth and grants access to multiple Pages. Each Page is a separate operating scope with its own Page ID, Page access token, permissions, webhook subscription, conversations, content, comments, configuration, and audit history.
+
+The selected scope covers Page Messenger conversations, Page post comments and supported moderation/reply actions, Page posts and supported publishing/management actions, plus administrative actions exposed by Meta APIs and granted to the connected account.
+
+The Facebook profile used for OAuth is the connection identity, not a bot inbox. Personal-profile Messenger automation, Facebook password collection, scraping, and private APIs are out of scope. The product does not assume every action available in Facebook's user interface has a public API.
 
 ## Requirements
 - Node.js 22.22.3+ and npm (for running the backend outside Docker)
@@ -69,6 +69,8 @@ docker compose down -v
 Never commit `.env`. Put real credentials in a secret manager or deployment environment. The `.env.example` contains placeholders only.
 
 ## Architecture decisions
+- Meta OAuth connection identity and Facebook Page are separate domain objects.
+- Every Page-scoped record and operation carries a page_id and is authorized server-side.
 - Channel adapters must not contain AI logic.
 - All inbound events are normalized before reaching Conversation and AI modules.
 - AI model providers are replaceable behind an internal provider interface.
@@ -85,4 +87,4 @@ Never commit `.env`. Put real credentials in a secret manager or deployment envi
 - Secrets are excluded from version control.
 
 ## Planned modules
-`channels`, `conversations`, `ai`, `workflows`, `memory`, `tools`, `security`, `audit`.
+`meta-auth`, `facebook-pages`, `page-webhooks`, `messenger`, `page-content`, `page-comments`, `conversations`, `ai`, `workflows`, `memory`, `tools`, `security`, `audit`.
