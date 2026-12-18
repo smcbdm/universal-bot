@@ -10,9 +10,6 @@ depends_on = None
 def upgrade():
     asset_type = sa.Enum("PROFILE", "PAGE", name="assettype")
     job_status = sa.Enum("PENDING", "VALIDATING", "QUEUED", "RUNNING", "SUCCEEDED", "RETRY_WAIT", "FAILED", "BLOCKED", name="jobstatus")
-    bind = op.get_bind()
-    asset_type.create(bind, checkfirst=True)
-    job_status.create(bind, checkfirst=True)
     op.create_table("assets",
         sa.Column("id", sa.Integer(), primary_key=True),
         sa.Column("external_id", sa.String(128), nullable=False, unique=True),
