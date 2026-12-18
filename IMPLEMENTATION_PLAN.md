@@ -75,7 +75,7 @@ Nếu phát sinh sự cố ghi repository hoặc trở ngại kỹ thuật, lậ
 
 ## Giai đoạn 0 — Khảo sát khả năng tích hợp Meta
 
-**Trạng thái:** CHƯA THỰC HIỆN
+**Trạng thái:** ĐANG THỰC HIỆN
 
 **Mục tiêu:** Xác định bằng tài liệu chính thức và thử nghiệm hợp lệ những gì hệ thống có thể làm với Profile cá nhân chính và tám Facebook Page.
 
@@ -119,7 +119,7 @@ Nếu phát sinh sự cố ghi repository hoặc trở ngại kỹ thuật, lậ
 0.9. Tổng hợp kết luận, đánh dấu các tính năng: **ĐƯỢC HỖ TRỢ**, **CÓ ĐIỀU KIỆN**, **KHÔNG ĐƯỢC HỖ TRỢ**, **CHƯA ĐỦ CĂN CỨ**.
 
 **Đầu ra bắt buộc:**
-- `docs/research/META_CAPABILITY_MATRIX.md`
+- `docs/research/META_CAPABILITY_MATRIX.md` (đã tạo bản khảo sát tài liệu sơ bộ; chưa nghiệm thu).
 - Danh mục nguồn tài liệu Meta chính thức.
 - Danh sách rủi ro và phương án thay thế cần người dùng quyết định.
 
@@ -662,7 +662,7 @@ Khi một quyết định cần thiết cho đầu việc hiện tại, chuyển
 
 | Giai đoạn | Nội dung | Trạng thái |
 |---|---|---|
-| 0 | Khảo sát khả năng tích hợp Meta | CHƯA THỰC HIỆN |
+| 0 | Khảo sát khả năng tích hợp Meta | ĐANG THỰC HIỆN |
 | 1 | Đặc tả yêu cầu và kiến trúc | CHƯA THỰC HIỆN |
 | 2 | Hạ tầng, dữ liệu và nền tảng vận hành | CHƯA THỰC HIỆN |
 | 3 | Kết nối Meta và quản lý tài sản | CHƯA THỰC HIỆN |
