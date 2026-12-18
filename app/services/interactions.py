@@ -1,5 +1,6 @@
 import hashlib
-from sqlalchemy import select
+from sqlalchemy import select, func
+from datetime import datetime, timedelta, timezone
 from sqlalchemy.orm import Session
 import httpx
 from app.config import get_settings
@@ -43,6 +44,12 @@ async def create_page_comment(db: Session, *, source_asset_id: int, target_asset
         raise InteractionBlocked("pages_manage_engagement_missing")
     if "MODERATE" not in set(target_token.page_tasks or []):
         raise InteractionBlocked("target_page_moderate_task_missing")
+    recent_count = db.scalar(select(func.count()).select_from(InteractionAction).where(
+        InteractionAction.source_asset_id == source.external_id,
+        InteractionAction.created_at >= datetime.now(timezone.utc) - timedelta(hours=24),
+        InteractionAction.status.in_(["submitting", "published", "uncertain"]))) or 0
+    if recent_count >= 5:
+        raise InteractionBlocked("daily_comment_limit_reached")
     key = hashlib.sha256(f"{source.external_id}:{target_post_id}".encode()).hexdigest()
     previous = db.scalar(select(InteractionAction).where(InteractionAction.idempotency_key == key))
     if previous:
