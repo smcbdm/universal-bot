@@ -1,4 +1,4 @@
-"""Redis Streams worker. External Meta writes are intentionally not implemented here."""
+"""Redis Streams worker for research, AI drafts, guarded publishing and interactions."""
 import asyncio
 import logging
 import os
