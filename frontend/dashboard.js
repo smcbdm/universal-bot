@@ -9,7 +9,7 @@ async function loadAssets(){
   const assets=await response.json();if(!response.ok)throw new Error(assets.detail||"Request failed");
   state.textContent="Dashboard đã xác thực. Page chỉ được bật sau khi kiểm tra quyền.";
   list.textContent=assets.length?assets.map(a=>a.asset_type.toUpperCase()+" · "+a.name+" · "+(a.is_enabled?"Đang bật":"Đang tắt")).join("\\n"):"Chưa có tài sản Meta.";
-  select.replaceChildren(new Option("Chọn Page",""));
+  window.pageAssetsCache=assets;select.replaceChildren(new Option("Chọn Page",""));
   for(const asset of assets.filter(a=>a.asset_type==="page")){
    select.add(new Option(asset.name+" · "+(asset.is_enabled?"ON":"OFF"),String(asset.id)));
   }
@@ -164,3 +164,47 @@ document.getElementById("load-content").addEventListener("click",loadContent);
 document.getElementById("validate-content").addEventListener("click",validateContent);
 document.getElementById("approve-content").addEventListener("click",approveContent);
 document.getElementById("schedule-publish").addEventListener("click",schedulePublish);
+
+async function loadStrategy(){
+ const key=await ensureKey();if(!key)return;
+ const id=Number(document.getElementById("page-select").value);
+ const asset=(window.pageAssetsCache||[]).find(x=>x.id===id);
+ if(!asset)return;
+ try{
+  const response=await fetch("/api/v1/admin/page-strategies",{headers:{Authorization:"Bearer "+key}});
+  const data=await response.json();if(!response.ok)throw new Error(data.detail||"Request failed");
+  const s=data.find(x=>x.asset_external_id===asset.external_id);
+  document.getElementById("strategy-role").value=s?.editorial_role||"";
+  document.getElementById("strategy-audience").value=s?.audience||"";
+  document.getElementById("strategy-tone").value=s?.tone||"neutral";
+  document.getElementById("strategy-research-interval").value=s?.research_interval_hours||24;
+  document.getElementById("strategy-post-interval").value=s?.post_interval_hours||24;
+  document.getElementById("strategy-topics").value=(s?.topics||[]).join("\\n");
+  document.getElementById("strategy-keywords").value=(s?.keywords||[]).join("\\n");
+  document.getElementById("strategy-prohibited").value=(s?.prohibited_topics||[]).join("\\n");
+  document.getElementById("strategy-enabled").checked=!!s?.is_enabled;
+  document.getElementById("strategy-auto-publish").checked=!!s?.auto_publish;
+ }catch(e){document.getElementById("meta-state").textContent="Không tải được chiến lược: "+e.message;}
+}
+async function saveStrategy(){
+ const id=Number(document.getElementById("page-select").value);if(!id)return;
+ const lines=id=>document.getElementById(id).value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
+ const body={
+  editorial_role:document.getElementById("strategy-role").value,
+  audience:document.getElementById("strategy-audience").value,
+  tone:document.getElementById("strategy-tone").value||"neutral",
+  research_interval_hours:Number(document.getElementById("strategy-research-interval").value||24),
+  post_interval_hours:Number(document.getElementById("strategy-post-interval").value||24),
+  topics:lines("strategy-topics"),keywords:lines("strategy-keywords"),
+  prohibited_topics:lines("strategy-prohibited"),
+  is_enabled:document.getElementById("strategy-enabled").checked,
+  auto_publish:document.getElementById("strategy-auto-publish").checked,
+  require_human_approval:true
+ };
+ const key=await ensureKey();if(!key)return;
+ try{const response=await fetch("/api/v1/admin/assets/"+id+"/strategy",{method:"PUT",headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify(body)});const data=await response.json();if(!response.ok)throw new Error(data.detail||"Request failed");document.getElementById("meta-state").textContent="Đã lưu chiến lược: "+JSON.stringify(data);}
+ catch(e){document.getElementById("meta-state").textContent="Không lưu được chiến lược: "+e.message;}
+}
+document.getElementById("load-strategy").addEventListener("click",loadStrategy);
+document.getElementById("page-select").addEventListener("change",loadStrategy);
+document.getElementById("save-strategy").addEventListener("click",saveStrategy);
