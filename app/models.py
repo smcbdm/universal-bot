@@ -122,3 +122,12 @@ class Publication(Base):
     error_code: Mapped[str] = mapped_column(String(64), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+class SystemControl(Base):
+    __tablename__ = "system_controls"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    automation_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    publishing_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    interaction_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    emergency_stop: Mapped[bool] = mapped_column(Boolean, default=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
