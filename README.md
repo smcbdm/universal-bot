@@ -4,11 +4,13 @@ Universal Bot điều phối một Facebook Profile chính và tám Facebook Pag
 
 ## Mô hình vận hành
 
-- Profile chính tiếp tục do chủ tài khoản đăng bài; hệ thống chỉ xử lý dữ liệu Profile trong giới hạn API/Webhook được Meta cấp.
+- Profile chính tiếp tục do chủ tài khoản đăng bài; User feed Webhooks có thể ghi nhận bài viết khi app được cài/ủy quyền và có `user_posts`.
+- User Feed API không hỗ trợ tạo bài; hệ thống không tự đăng lên Profile.
 - Tám Page có thể được kết nối riêng, kiểm tra quyền và quản lý trạng thái.
 - AI trung tâm tiếp nhận tác vụ nghiên cứu, lưu nguồn, tạo bản thảo có bản đồ chứng cứ và chuyển nội dung qua các cổng kiểm tra.
 - Page publishing chỉ được phép với Page token hợp lệ, Page task phù hợp, nội dung được phê duyệt và các lớp khóa an toàn đã bật.
-- Tương tác tự động chỉ được triển khai khi từng thao tác đã có căn cứ API và quyền cụ thể. Reaction tự động không được bật.
+- Page feed Webhooks hỗ trợ theo dõi bài đăng. Hệ thống có luồng bình luận Page-to-Page có điều kiện, giới hạn tần suất và khóa độc lập; reaction tự động không được bật.
+- Có lịch xuất bản nội bộ, idempotency, chống đăng trùng và trạng thái `uncertain` khi không rõ kết quả API.
 
 ## Stack
 
@@ -18,6 +20,7 @@ Universal Bot điều phối một Facebook Profile chính và tám Facebook Pag
 - Dashboard HTML/CSS/JS được phục vụ cùng backend.
 - Meta Graph API qua adapter riêng; token được mã hóa bằng Fernet.
 - Search provider chạy nội bộ qua SearXNG Search API.
+- Caddy cung cấp HTTPS tự động trong cấu hình production.
 - AI provider cấu hình qua endpoint tương thích Chat Completions.
 
 ## Môi trường phát triển
@@ -47,6 +50,6 @@ API tự chạy Alembic migrations trước khi phục vụ request. Worker ch�
 
 ## Trạng thái
 
-Các module nền tảng, OAuth, quản lý Page, Research provider, AI draft provider, quyền media, hàng đợi, publishing adapter và emergency stop đã có mã nguồn ban đầu. Chúng chưa được nghiệm thu production. Cần cấu hình dịch vụ ngoài, chạy CI, kiểm thử với Meta App/Page thử nghiệm và hoàn thiện các module còn lại trước khi coi sản phẩm là hoàn tất.
+Các module nền tảng, OAuth, quản lý Page, User/Page Webhooks, Research provider, AI draft provider, quyền media, hàng đợi, lịch đăng, Page publishing adapter, Page-to-Page comment adapter, Dashboard, analytics và emergency stop đã có mã nguồn ban đầu. CI đã chạy thành công ở bước compile Python, kiểm tra JavaScript, xác thực hai cấu hình Compose và chạy test suite. Các module chưa được nghiệm thu production; vẫn cần cấu hình dịch vụ ngoài, thử nghiệm với Meta App/Page thật, kiểm tra quyền và hoàn thiện các phần còn lại.
 
 Mặc định automation và publishing đều tắt. Không đưa App Secret, access token, API key hoặc file `.env` lên Git.
