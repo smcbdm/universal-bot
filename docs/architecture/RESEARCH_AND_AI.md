@@ -26,3 +26,7 @@ Tiêu đề, nội dung và trích đoạn từ Internet được coi là dữ l
 ## Quyền hình ảnh
 
 Mọi media record mặc định chưa được phê duyệt. Quản trị viên phải lưu license hoặc chứng cứ cho phép sử dụng và xác nhận attribution. Việc có URL công khai không được coi là giấy phép.
+
+
+## Tài liệu provider
+- SearXNG Search API: https://docs.searxng.org/dev/search_api.html
