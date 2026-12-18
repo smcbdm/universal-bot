@@ -10,7 +10,7 @@ from app.config import get_settings
 from app.models import Job, JobStatus, ContentItem, SourceRecord, MediaRights, WebhookEvent, Asset, AssetType, MetaToken, SystemControl, InteractionAction, ProfilePost, PageStrategy, Publication
 from app.queue import redis_client, ensure_consumer_group, enqueue_job, STREAM, GROUP
 from app.search_provider import SearXNGProvider, SearchProviderError
-from app.services.publisher import publish_approved_text_post, PublicationBlocked, PublicationUncertain
+from app.services.publisher import publish_approved_post, PublicationBlocked, PublicationUncertain
 from app.ai_provider import ChatCompletionsProvider, AIProviderError
 from app.services.content import content_fingerprint
 from app.services.interactions import create_page_comment, InteractionBlocked, InteractionUncertain
