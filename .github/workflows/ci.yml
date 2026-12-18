@@ -22,5 +22,7 @@ jobs:
         run: node --check frontend/dashboard.js
       - name: Validate Compose configuration
         run: cp .env.example .env && docker compose config --quiet && docker compose -f docker-compose.yml -f docker-compose.production.yml config --quiet
+      - name: Build backend container
+        run: docker build --tag universal-bot:test .
       - name: Run tests
         run: python -m pytest -q
