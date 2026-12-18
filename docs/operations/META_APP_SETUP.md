@@ -1,0 +1,25 @@
+# Thiết lập Meta App
+
+## Callback
+
+Callback phải trùng tuyệt đối với `META_REDIRECT_URI` và được khai báo trong cấu hình Facebook Login. Production phải dùng HTTPS.
+
+## Quyền yêu cầu
+
+Luồng Page discovery và xuất bản hiện cần các quyền được khai báo trong `META_OAUTH_SCOPES`:
+- `pages_show_list`
+- `pages_read_engagement`
+- `pages_manage_posts`
+- `pages_manage_engagement` dành cho các luồng tương tác sẽ triển khai sau khi endpoint được xác minh.
+
+OAuth thành công không đồng nghĩa mọi Page task đã được cấp. Hệ thống lưu Page tasks từ `/me/accounts`; chỉ Page có `CREATE_CONTENT` mới đủ điều kiện bật xuất bản.
+
+Quyền nâng cao và App Review phụ thuộc loại ứng dụng, người dùng và tài sản được quản lý. Không coi quyền trong chế độ development là bằng chứng app đã đủ điều kiện phục vụ tài sản ngoài vai trò app.
+
+## Tách Profile và Page
+
+User token được lưu mã hóa để nhận dạng tài khoản và kiểm tra các quyền đã cấp. Page token được lưu mã hóa riêng theo Page. Tự động xuất bản Profile bị khóa; nội dung Profile do người dùng đăng theo mô hình đã thống nhất.
+
+## Xử lý token
+
+Token không được trả về Dashboard hoặc API response. Token được mã hóa bằng Fernet trước khi lưu. Khi đổi khóa mã hóa, phải có quy trình giải mã và mã hóa lại trước khi thay khóa; nếu mất khóa, token cũ không thể giải mã.
