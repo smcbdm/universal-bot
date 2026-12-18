@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     meta_app_secret: str = ""
     meta_redirect_uri: str = ""
     meta_oauth_scopes: str = "pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_engagement"
+    search_base_url: str = ""
+    search_language: str = "vi"
     meta_webhook_verify_token: str = ""
     meta_access_token_encryption_key: str = ""
     cors_origins: str = "http://localhost:8000"
