@@ -78,6 +78,7 @@ class Job(Base):
     idempotency_key: Mapped[str] = mapped_column(String(128), unique=True)
     attempts: Mapped[int] = mapped_column(default=0)
     last_error_code: Mapped[str] = mapped_column(String(64), default="")
+    scheduled_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 class AuditLog(Base):
