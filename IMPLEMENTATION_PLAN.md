@@ -233,7 +233,7 @@ Nếu phát sinh sự cố ghi repository hoặc trở ngại kỹ thuật, lậ
 
 ## Giai đoạn 3 — Kết nối Meta và quản lý tài sản
 
-**Trạng thái:** CHƯA THỰC HIỆN
+**Trạng thái:** ĐANG THỰC HIỆN
 
 **Mục tiêu:** Kết nối hợp lệ các Page và xử lý riêng khả năng tích hợp Profile chính theo kết quả Giai đoạn 0.
 
@@ -280,7 +280,7 @@ Nếu phát sinh sự cố ghi repository hoặc trở ngại kỹ thuật, lậ
 
 ## Giai đoạn 4 — Dashboard quản trị
 
-**Trạng thái:** CHƯA THỰC HIỆN
+**Trạng thái:** ĐANG THỰC HIỆN
 
 **Mục tiêu:** Cung cấp nơi quản lý tập trung, theo dõi hoạt động và điều khiển các chức năng đã triển khai.
 
@@ -323,7 +323,7 @@ Nếu phát sinh sự cố ghi repository hoặc trở ngại kỹ thuật, lậ
 
 ## Giai đoạn 5 — AI trung tâm và bộ điều phối
 
-**Trạng thái:** CHƯA THỰC HIỆN
+**Trạng thái:** ĐANG THỰC HIỆN
 
 **Mục tiêu:** Xây dựng một đầu mối AI điều phối các engine, thay vì để từng Page vận hành bằng những quy trình rời rạc.
 
@@ -369,7 +369,7 @@ Nếu phát sinh sự cố ghi repository hoặc trở ngại kỹ thuật, lậ
 
 ## Giai đoạn 6 — Nghiên cứu Internet và quản lý nguồn
 
-**Trạng thái:** CHƯA THỰC HIỆN
+**Trạng thái:** ĐANG THỰC HIỆN
 
 **Mục tiêu:** Cho phép AI tìm kiếm thông tin trên Internet, lưu hồ sơ nguồn và đánh giá mức độ có thể sử dụng của thông tin.
 
@@ -415,7 +415,7 @@ Nếu phát sinh sự cố ghi repository hoặc trở ngại kỹ thuật, lậ
 
 ## Giai đoạn 7 — Sản xuất nội dung và kiểm soát quyền hình ảnh
 
-**Trạng thái:** CHƯA THỰC HIỆN
+**Trạng thái:** ĐANG THỰC HIỆN
 
 **Mục tiêu:** Chuyển kết quả nghiên cứu thành nội dung có thể xuất bản và bảo đảm hình ảnh có hồ sơ quyền sử dụng.
 
@@ -465,7 +465,7 @@ Nếu phát sinh sự cố ghi repository hoặc trở ngại kỹ thuật, lậ
 
 ## Giai đoạn 8 — Lập lịch và xuất bản tự động trên tám fanpage
 
-**Trạng thái:** CHƯA THỰC HIỆN
+**Trạng thái:** ĐANG THỰC HIỆN
 
 **Mục tiêu:** Tự động đưa nội dung đạt điều kiện lên các Page được cấu hình, thông qua API chính thức.
 
@@ -559,7 +559,7 @@ Nếu phát sinh sự cố ghi repository hoặc trở ngại kỹ thuật, lậ
 
 ## Giai đoạn 10 — Phân tích, bảo mật và vận hành 24/7
 
-**Trạng thái:** CHƯA THỰC HIỆN
+**Trạng thái:** ĐANG THỰC HIỆN
 
 **Mục tiêu:** Hoàn thiện khả năng theo dõi hiệu quả, phát hiện sự cố và duy trì hệ thống liên tục.
 
@@ -665,14 +665,14 @@ Khi một quyết định cần thiết cho đầu việc hiện tại, chuyển
 | 0 | Khảo sát khả năng tích hợp Meta | ĐANG THỰC HIỆN |
 | 1 | Đặc tả yêu cầu và kiến trúc | ĐANG THỰC HIỆN |
 | 2 | Hạ tầng, dữ liệu và nền tảng vận hành | ĐANG THỰC HIỆN |
-| 3 | Kết nối Meta và quản lý tài sản | CHƯA THỰC HIỆN |
-| 4 | Dashboard quản trị | CHƯA THỰC HIỆN |
-| 5 | AI trung tâm và bộ điều phối | CHƯA THỰC HIỆN |
-| 6 | Nghiên cứu Internet và quản lý nguồn | CHƯA THỰC HIỆN |
-| 7 | Sản xuất nội dung và kiểm soát quyền hình ảnh | CHƯA THỰC HIỆN |
+| 3 | Kết nối Meta và quản lý tài sản | ĐANG THỰC HIỆN |
+| 4 | Dashboard quản trị | ĐANG THỰC HIỆN |
+| 5 | AI trung tâm và bộ điều phối | ĐANG THỰC HIỆN |
+| 6 | Nghiên cứu Internet và quản lý nguồn | ĐANG THỰC HIỆN |
+| 7 | Sản xuất nội dung và kiểm soát quyền hình ảnh | ĐANG THỰC HIỆN |
 | 8 | Lập lịch và xuất bản tự động | CHƯA THỰC HIỆN |
 | 9 | Theo dõi và tương tác Profile/Page | CHƯA THỰC HIỆN |
-| 10 | Phân tích, bảo mật và vận hành 24/7 | CHƯA THỰC HIỆN |
+| 10 | Phân tích, bảo mật và vận hành 24/7 | ĐANG THỰC HIỆN |
 
 ## 8. Cập nhật tài liệu sau mỗi lần làm việc
 
