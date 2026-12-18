@@ -414,6 +414,7 @@ async def run_worker():
         last_schedule_scan = 0.0
         while True:
             now_monotonic = asyncio.get_running_loop().time()
+            await client.set("worker:heartbeat", datetime.now(timezone.utc).isoformat(), ex=90)
             if now_monotonic - last_schedule_scan >= 10:
                 await dispatch_due_jobs()
                 last_schedule_scan = now_monotonic
