@@ -23,7 +23,7 @@ from app.meta_oauth import graph_get
 from app.meta_client import MetaGraphClient, MetaAPIError
 
 settings = get_settings()
-app = FastAPI(title=settings.app_name, version="0.2.1")
+app = FastAPI(title=settings.app_name, version="0.3.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,
