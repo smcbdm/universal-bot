@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     search_language: str = "vi"
     global_automation_enabled: bool = False
     publishing_enabled: bool = False
+    interaction_enabled: bool = False
     ai_base_url: str = ""
     ai_api_key: str = ""
     ai_model: str = ""
