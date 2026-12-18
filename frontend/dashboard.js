@@ -5,3 +5,14 @@ async function loadAssets(){const key=await ensureKey();if(!key)return;const sta
 document.getElementById("refresh").addEventListener("click",checkHealth);
 document.getElementById("connect-meta").addEventListener("click",async()=>{const key=await ensureKey();if(!key)return;const state=document.getElementById("meta-state");state.textContent="Đang khởi tạo OAuth…";try{const response=await fetch("/api/v1/admin/meta/oauth/start",{method:"POST",headers:{Authorization:"Bearer "+key}});const data=await response.json();if(!response.ok)throw new Error(data.detail||"OAuth unavailable");window.location.assign(data.authorization_url);}catch(e){state.textContent="Không thể khởi tạo kết nối Meta: "+e.message;}});
 checkHealth();
+
+document.getElementById("load-assets").addEventListener("click",loadAssets);
+document.getElementById("emergency-stop").addEventListener("click",async()=>{
+ const key=await ensureKey();if(!key)return;
+ if(!window.confirm("Dừng toàn bộ tự động hóa, xuất bản và tương tác?"))return;
+ const state=document.getElementById("meta-state");
+ try{const response=await fetch("/api/v1/admin/control/emergency-stop",{method:"POST",headers:{Authorization:"Bearer "+key}});
+ const data=await response.json();if(!response.ok)throw new Error(data.detail||"Request failed");
+ state.textContent="Emergency stop đã được kích hoạt. Mọi cờ tự động hóa đã tắt.";
+ }catch(e){state.textContent="Không kích hoạt được emergency stop: "+e.message;}
+});
