@@ -134,7 +134,7 @@ async function loadContent(){
  const list=document.getElementById("content-list");
  try{const response=await fetch("/api/v1/admin/content",{headers:{Authorization:"Bearer "+key}});const data=await response.json();if(!response.ok)throw new Error(data.detail||"Request failed");
  list.replaceChildren();if(!data.length){list.textContent="Chưa có bản thảo.";return;}
- for(const item of data){const row=document.createElement("article");row.className="source-card";const title=document.createElement("b");title.textContent="#"+item.id+" · "+item.title;const status=document.createElement("small");status.textContent="Trạng thái: "+item.status;row.append(title,status);list.append(row);}
+ for(const item of data){const row=document.createElement("article");row.className="content-card";const title=document.createElement("b");title.textContent="#"+item.id+" · "+item.title;const status=document.createElement("small");status.textContent="Trạng thái: "+item.status;const body=document.createElement("p");body.textContent=item.body||"";const evidence=document.createElement("small");evidence.textContent="Bản đồ chứng cứ: "+JSON.stringify(item.evidence_map||[]);row.append(title,status,body,evidence);list.append(row);}
  }catch(e){list.textContent="Không tải được bản thảo: "+e.message;}
 }
 async function validateContent(){
