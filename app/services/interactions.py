@@ -43,8 +43,9 @@ async def create_page_comment(db: Session, *, source_asset_id: int, target_asset
     if ("pages_manage_engagement" not in set(source_token.granted_scopes or []) or
         "pages_manage_engagement" not in set(target_token.granted_scopes or [])):
         raise InteractionBlocked("pages_manage_engagement_missing")
-    if "MODERATE" not in set(target_token.page_tasks or []):
-        raise InteractionBlocked("target_page_moderate_task_missing")
+    if ("MODERATE" not in set(source_token.page_tasks or []) or
+        "MODERATE" not in set(target_token.page_tasks or [])):
+        raise InteractionBlocked("moderate_task_missing_on_source_or_target_page")
     key = hashlib.sha256(f"{source.external_id}:{target_post_id}".encode()).hexdigest()
     previous = db.scalar(select(InteractionAction).where(InteractionAction.idempotency_key == key))
     if previous:
