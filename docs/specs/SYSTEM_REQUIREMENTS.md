@@ -40,3 +40,11 @@
 ## Tiêu chí nghiệm thu tổng thể
 
 Hệ thống chỉ được coi là vận hành khi triển khai trên máy chủ có giám sát, có cấu hình Meta hợp lệ, các luồng được kiểm thử end-to-end, backup/restore thành công, quyền và audit được kiểm tra, và emergency stop hoạt động.
+
+## Bổ sung yêu cầu Profile và tương tác
+
+- FR-13: Nhận User feed Webhooks khi app được cấp quyền và Profile cài/ủy quyền app.
+- FR-14: Lưu sự kiện Profile, lấy chi tiết bài viết qua user token có `user_posts` khi Meta cho phép.
+- FR-15: Giữ Profile publishing ở chế độ thủ công vì User Feed edge không hỗ trợ tạo bài.
+- FR-16: Hỗ trợ Page-to-Page comment theo điều kiện quyền, MODERATE task, giới hạn tần suất và emergency stop.
+- FR-17: Không tự động reaction; không tự động bình luận lên Profile post khi chưa có kiểm thử quyền và chính sách.
