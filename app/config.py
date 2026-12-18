@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     search_language: str = "vi"
     global_automation_enabled: bool = False
     publishing_enabled: bool = False
+    ai_base_url: str = ""
+    ai_api_key: str = ""
+    ai_model: str = ""
+    ai_timeout_seconds: int = 45
     meta_webhook_verify_token: str = ""
     meta_access_token_encryption_key: str = ""
     cors_origins: str = "http://localhost:8000"
