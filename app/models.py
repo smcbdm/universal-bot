@@ -159,3 +159,15 @@ class InteractionAction(Base):
     error_code: Mapped[str] = mapped_column(String(64), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+class ProfilePost(Base):
+    __tablename__ = "profile_posts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    profile_external_id: Mapped[str] = mapped_column(String(128), index=True)
+    platform_post_id: Mapped[str] = mapped_column(String(128), unique=True, index=True)
+    message: Mapped[str] = mapped_column(Text, default="")
+    permalink_url: Mapped[str] = mapped_column(Text, default="")
+    platform_created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    source_event_id: Mapped[int] = mapped_column(ForeignKey("webhook_events.id"), index=True)
+    status: Mapped[str] = mapped_column(String(32), default="captured", index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
