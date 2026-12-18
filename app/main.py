@@ -12,7 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.database import get_db
-from app.models import Asset, AssetType, ContentItem, SourceRecord, MediaRights, Job, JobStatus, AuditLog, OAuthState, MetaToken, SystemControl, WebhookEvent, Publication, InteractionAction, ProfilePost
+from app.models import Asset, AssetType, ContentItem, SourceRecord, MediaRights, Job, JobStatus, AuditLog, OAuthState, MetaToken, SystemControl, WebhookEvent, Publication, InteractionAction, ProfilePost, PageStrategy
 from app.security import require_admin, verify_meta_signature
 from app.services.content import content_fingerprint, validate_draft
 from app.services.research import SourceCandidate, normalize_source
@@ -64,6 +64,19 @@ class MediaRightsInput(BaseModel):
     license_url: str = Field(default="", max_length=2000)
     attribution_required: bool = True
     permission_evidence: str = Field(min_length=10, max_length=4000)
+
+class PageStrategyInput(BaseModel):
+    editorial_role: str = Field(default="", max_length=2000)
+    audience: str = Field(default="", max_length=1000)
+    topics: list[str] = Field(default_factory=list, max_length=10)
+    keywords: list[str] = Field(default_factory=list, max_length=30)
+    tone: str = Field(default="neutral", max_length=128)
+    prohibited_topics: list[str] = Field(default_factory=list, max_length=30)
+    research_interval_hours: int = Field(default=24, ge=1, le=168)
+    post_interval_hours: int = Field(default=24, ge=1, le=168)
+    is_enabled: bool = False
+    auto_publish: bool = False
+    require_human_approval: bool = True
 
 class JobInput(BaseModel):
     job_type: str
@@ -338,6 +351,60 @@ async def subscribe_page_feed_webhook(asset_id: int, db: Session = Depends(get_d
         raise HTTPException(status_code=502, detail="Meta Page webhook subscription failed.")
     return {"asset_id": asset.id, "subscribed": bool(result.get("success")),
             "field": "feed", "note": "The Page object and feed field must also be enabled in the Meta App Webhooks dashboard."}
+
+@app.get("/api/v1/admin/page-strategies", dependencies=[Depends(require_admin)])
+async def list_page_strategies(db: Session = Depends(get_db)):
+    rows = db.scalars(select(PageStrategy)).all()
+    output = []
+    for strategy in rows:
+        asset = db.scalar(select(Asset).where(Asset.external_id == strategy.asset_external_id))
+        output.append({"id": strategy.id, "asset_external_id": strategy.asset_external_id,
+            "page_name": asset.name if asset else "", "editorial_role": strategy.editorial_role,
+            "audience": strategy.audience, "topics": strategy.topics, "keywords": strategy.keywords,
+            "tone": strategy.tone, "prohibited_topics": strategy.prohibited_topics,
+            "research_interval_hours": strategy.research_interval_hours,
+            "post_interval_hours": strategy.post_interval_hours, "is_enabled": strategy.is_enabled,
+            "auto_publish": strategy.auto_publish,
+            "require_human_approval": strategy.require_human_approval,
+            "next_research_at": strategy.next_research_at.isoformat() if strategy.next_research_at else None,
+            "next_publish_at": strategy.next_publish_at.isoformat() if strategy.next_publish_at else None})
+    return output
+
+@app.put("/api/v1/admin/assets/{asset_id}/strategy", dependencies=[Depends(require_admin)])
+async def update_page_strategy(asset_id: int, payload: PageStrategyInput, db: Session = Depends(get_db)):
+    asset = db.get(Asset, asset_id)
+    if not asset or asset.asset_type != AssetType.PAGE:
+        raise HTTPException(status_code=404, detail="Page asset not found.")
+    if not payload.require_human_approval:
+        raise HTTPException(status_code=422, detail="Automatic approval is not enabled; human approval remains mandatory.")
+    topics = [value.strip() for value in payload.topics if value.strip()]
+    if payload.is_enabled and not topics:
+        raise HTTPException(status_code=422, detail="At least one research topic is required before enabling a Page strategy.")
+    strategy = db.scalar(select(PageStrategy).where(PageStrategy.asset_external_id == asset.external_id))
+    now = datetime.now(timezone.utc)
+    if not strategy:
+        strategy = PageStrategy(asset_external_id=asset.external_id)
+        db.add(strategy)
+    strategy.editorial_role = payload.editorial_role
+    strategy.audience = payload.audience
+    strategy.topics = topics
+    strategy.keywords = [x.strip() for x in payload.keywords if x.strip()]
+    strategy.tone = payload.tone
+    strategy.prohibited_topics = [x.strip() for x in payload.prohibited_topics if x.strip()]
+    strategy.research_interval_hours = payload.research_interval_hours
+    strategy.post_interval_hours = payload.post_interval_hours
+    strategy.is_enabled = payload.is_enabled
+    strategy.auto_publish = payload.auto_publish
+    strategy.require_human_approval = True
+    strategy.next_research_at = now if payload.is_enabled else None
+    strategy.next_publish_at = now if payload.is_enabled and payload.auto_publish else None
+    db.add(AuditLog(actor="admin", action="page.strategy.update", resource_type="page",
+        resource_id=asset.external_id, outcome="success",
+        details={"enabled": payload.is_enabled, "auto_publish": payload.auto_publish,
+                 "topic_count": len(topics)}))
+    db.commit()
+    return {"page_id": asset.id, "is_enabled": strategy.is_enabled,
+            "auto_publish": strategy.auto_publish, "topics": strategy.topics}
 
 @app.post("/api/v1/admin/assets/{asset_id}/enable", dependencies=[Depends(require_admin)])
 async def enable_asset(asset_id: int, db: Session = Depends(get_db)):
