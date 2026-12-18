@@ -16,3 +16,23 @@ document.getElementById("emergency-stop").addEventListener("click",async()=>{
  state.textContent="Emergency stop đã được kích hoạt. Mọi cờ tự động hóa đã tắt.";
  }catch(e){state.textContent="Không kích hoạt được emergency stop: "+e.message;}
 });
+
+async function loadProfilePosts(){
+ const key=await ensureKey();if(!key)return;
+ const list=document.getElementById("profile-post-list");list.textContent="Đang tải bài viết…";
+ try{
+  const response=await fetch("/api/v1/admin/profile-posts",{headers:{Authorization:"Bearer "+key}});
+  const data=await response.json();if(!response.ok)throw new Error(data.detail||"Request failed");
+  list.replaceChildren();
+  if(!data.length){list.textContent="Chưa nhận được bài viết Profile qua User Webhooks.";return;}
+  for(const post of data){
+   const card=document.createElement("article");card.className="profile-post";
+   const body=document.createElement("p");body.textContent=post.message||"Không có nội dung văn bản trong sự kiện.";
+   const meta=document.createElement("small");meta.textContent=post.created_at;
+   card.append(body,meta);
+   if(post.permalink_url){const link=document.createElement("a");link.href=post.permalink_url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Mở bài viết";card.append(link);}
+   list.append(card);
+  }
+ }catch(e){list.textContent="Không tải được bài viết: "+e.message;}
+}
+document.getElementById("load-profile-posts").addEventListener("click",loadProfilePosts);
