@@ -7,13 +7,15 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from app.database import SessionLocal
 from app.config import get_settings
-from app.models import Job, JobStatus, ContentItem, SourceRecord, MediaRights, WebhookEvent, Asset, AssetType, MetaToken, SystemControl, InteractionAction
+from app.models import Job, JobStatus, ContentItem, SourceRecord, MediaRights, WebhookEvent, Asset, AssetType, MetaToken, SystemControl, InteractionAction, ProfilePost
 from app.queue import redis_client, ensure_consumer_group, enqueue_job, STREAM, GROUP
 from app.search_provider import SearXNGProvider, SearchProviderError
 from app.services.publisher import publish_approved_text_post, PublicationBlocked, PublicationUncertain
 from app.ai_provider import ChatCompletionsProvider, AIProviderError
 from app.services.content import content_fingerprint
 from app.services.interactions import create_page_comment, InteractionBlocked, InteractionUncertain
+from app.meta_client import MetaGraphClient, MetaAPIError, MetaTransportError
+from app.token_vault import decrypt_token
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("universal_bot.worker")
@@ -46,6 +48,58 @@ async def process_job(job_id: int, job_type: str) -> None:
                     job.last_error_code = "media_rights_not_approved"
                 else:
                     item.status = "ready_for_review"
+                    job.status = JobStatus.SUCCEEDED
+                    job.last_error_code = ""
+        elif job_type == "meta.user_feed_event":
+            event_id = int(job.payload.get("event_id", 0))
+            event = db.get(WebhookEvent, event_id)
+            if not event:
+                job.status = JobStatus.BLOCKED
+                job.last_error_code = "webhook_event_not_found"
+            else:
+                saved = 0
+                for entry in event.payload.get("entry", []):
+                    profile_id = str(entry.get("id", ""))
+                    profile_token = db.scalar(select(MetaToken).where(
+                        MetaToken.asset_external_id == profile_id, MetaToken.token_type == "user"))
+                    if not profile_token or "user_posts" not in set(profile_token.granted_scopes or []):
+                        job.status = JobStatus.BLOCKED
+                        job.last_error_code = "user_posts_permission_missing"
+                        break
+                    token = decrypt_token(profile_token.token_ciphertext)
+                    for change in entry.get("changes", []):
+                        if change.get("field") != "feed":
+                            continue
+                        value = change.get("value", {})
+                        post_id = str(value.get("post_id") or value.get("id") or value.get("object_id") or change.get("id") or "")
+                        if not post_id:
+                            continue
+                        existing = db.scalar(select(ProfilePost).where(ProfilePost.platform_post_id == post_id))
+                        if existing:
+                            continue
+                        try:
+                            details = await MetaGraphClient(token).get(post_id, {
+                                "fields": "id,message,permalink_url,created_time"})
+                        except (MetaAPIError, MetaTransportError):
+                            continue
+                        created_at = None
+                        raw_created = details.get("created_time")
+                        if raw_created:
+                            try:
+                                created_at = datetime.fromisoformat(str(raw_created).replace("Z", "+00:00"))
+                            except ValueError:
+                                created_at = None
+                        db.add(ProfilePost(profile_external_id=profile_id,
+                            platform_post_id=str(details.get("id", post_id)),
+                            message=str(details.get("message", "")),
+                            permalink_url=str(details.get("permalink_url", "")),
+                            platform_created_at=created_at, source_event_id=event.id,
+                            status="captured"))
+                        saved += 1
+                if job.status != JobStatus.BLOCKED:
+                    event.status = "processed"
+                    event.processed_at = datetime.now(timezone.utc)
+                    job.payload = {**job.payload, "profile_posts_saved": saved}
                     job.status = JobStatus.SUCCEEDED
                     job.last_error_code = ""
         elif job_type == "meta.feed_event":
