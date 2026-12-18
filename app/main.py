@@ -12,7 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.database import get_db
-from app.models import Asset, AssetType, ContentItem, SourceRecord, MediaRights, Job, JobStatus, AuditLog, OAuthState, MetaToken
+from app.models import Asset, AssetType, ContentItem, SourceRecord, MediaRights, Job, JobStatus, AuditLog, OAuthState, MetaToken, SystemControl
 from app.security import require_admin, verify_meta_signature
 from app.services.content import content_fingerprint, validate_draft
 from app.services.research import SourceCandidate, normalize_source
@@ -159,10 +159,91 @@ async def health():
 async def admin_status(db: Session = Depends(get_db)):
     pages = db.scalar(select(func.count()).select_from(Asset).where(
         Asset.asset_type == AssetType.PAGE, Asset.is_enabled.is_(True))) or 0
+    control = db.get(SystemControl, 1)
     return {"application": settings.app_name, "environment": settings.app_env,
-            "meta_graph_version": settings.meta_graph_version, "publishing_enabled": settings.global_automation_enabled and settings.publishing_enabled,
-            "connected_pages": pages,
-            "note": "Publishing remains disabled until Meta integration is configured and tested."}
+            "meta_graph_version": settings.meta_graph_version,
+            "global_automation_enabled": bool(control and control.automation_enabled and not control.emergency_stop),
+            "publishing_enabled": bool(control and control.publishing_enabled and control.automation_enabled and not control.emergency_stop and settings.global_automation_enabled and settings.publishing_enabled),
+            "emergency_stop": not control or control.emergency_stop,
+            "connected_pages": pages}
+
+@app.get("/api/v1/admin/control", dependencies=[Depends(require_admin)])
+async def get_system_control(db: Session = Depends(get_db)):
+    control = db.get(SystemControl, 1)
+    if not control:
+        control = SystemControl(id=1, automation_enabled=False, publishing_enabled=False,
+            interaction_enabled=False, emergency_stop=True)
+        db.add(control)
+        db.commit()
+    return {"automation_enabled": control.automation_enabled,
+            "publishing_enabled": control.publishing_enabled,
+            "interaction_enabled": control.interaction_enabled,
+            "emergency_stop": control.emergency_stop}
+
+@app.post("/api/v1/admin/control/emergency-stop", dependencies=[Depends(require_admin)])
+async def emergency_stop(db: Session = Depends(get_db)):
+    control = db.get(SystemControl, 1)
+    if not control:
+        control = SystemControl(id=1)
+        db.add(control)
+    control.automation_enabled = False
+    control.publishing_enabled = False
+    control.interaction_enabled = False
+    control.emergency_stop = True
+    db.add(AuditLog(actor="admin", action="system.emergency_stop", resource_type="system",
+        resource_id="1", outcome="success", details={}))
+    db.commit()
+    return {"emergency_stop": True, "automation_enabled": False,
+            "publishing_enabled": False, "interaction_enabled": False}
+
+@app.post("/api/v1/admin/control/resume", dependencies=[Depends(require_admin)])
+async def resume_system(db: Session = Depends(get_db)):
+    control = db.get(SystemControl, 1)
+    if not control:
+        control = SystemControl(id=1)
+        db.add(control)
+    control.emergency_stop = False
+    db.add(AuditLog(actor="admin", action="system.resume", resource_type="system",
+        resource_id="1", outcome="success", details={"note": "Feature flags remain disabled until explicitly enabled."}))
+    db.commit()
+    return {"emergency_stop": False, "automation_enabled": control.automation_enabled,
+            "publishing_enabled": control.publishing_enabled}
+
+@app.post("/api/v1/admin/control/automation", dependencies=[Depends(require_admin)])
+async def set_automation(enabled: bool, db: Session = Depends(get_db)):
+    control = db.get(SystemControl, 1)
+    if not control:
+        control = SystemControl(id=1)
+        db.add(control)
+    if enabled and control.emergency_stop:
+        raise HTTPException(status_code=423, detail="Resume the system before enabling automation.")
+    if enabled and not settings.global_automation_enabled:
+        raise HTTPException(status_code=423, detail="GLOBAL_AUTOMATION_ENABLED is disabled on the server.")
+    control.automation_enabled = enabled
+    if not enabled:
+        control.publishing_enabled = False
+        control.interaction_enabled = False
+    db.add(AuditLog(actor="admin", action="system.automation_toggle", resource_type="system",
+        resource_id="1", outcome="success", details={"enabled": enabled}))
+    db.commit()
+    return {"automation_enabled": control.automation_enabled,
+            "publishing_enabled": control.publishing_enabled}
+
+@app.post("/api/v1/admin/control/publishing", dependencies=[Depends(require_admin)])
+async def set_publishing(enabled: bool, db: Session = Depends(get_db)):
+    control = db.get(SystemControl, 1)
+    if not control:
+        control = SystemControl(id=1)
+        db.add(control)
+    if enabled and (control.emergency_stop or not control.automation_enabled):
+        raise HTTPException(status_code=423, detail="Automation must be resumed and enabled first.")
+    if enabled and not settings.publishing_enabled:
+        raise HTTPException(status_code=423, detail="PUBLISHING_ENABLED is disabled on the server.")
+    control.publishing_enabled = enabled
+    db.add(AuditLog(actor="admin", action="system.publishing_toggle", resource_type="system",
+        resource_id="1", outcome="success", details={"enabled": enabled}))
+    db.commit()
+    return {"publishing_enabled": control.publishing_enabled}
 
 @app.post("/api/v1/admin/assets/{asset_id}/check", dependencies=[Depends(require_admin)])
 async def check_meta_asset(asset_id: int, db: Session = Depends(get_db)):
@@ -350,8 +431,10 @@ async def create_job(payload: JobInput, db: Session = Depends(get_db)):
     if payload.job_type not in {"research.request", "content.validate", "publish.content"}:
         raise HTTPException(status_code=422, detail="Unsupported job type.")
     if payload.job_type == "publish.content":
-        if not settings.global_automation_enabled or not settings.publishing_enabled:
-            raise HTTPException(status_code=423, detail="Publishing is disabled by server safety switches.")
+        control = db.get(SystemControl, 1)
+        if (not settings.global_automation_enabled or not settings.publishing_enabled or
+            not control or control.emergency_stop or not control.automation_enabled or not control.publishing_enabled):
+            raise HTTPException(status_code=423, detail="Publishing is disabled by server or system safety switches.")
         if not payload.payload.get("asset_id") or not payload.payload.get("content_id"):
             raise HTTPException(status_code=422, detail="Publishing jobs require asset_id and content_id.")
         target = db.get(Asset, int(payload.payload["asset_id"]))
