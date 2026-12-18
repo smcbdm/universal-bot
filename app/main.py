@@ -17,7 +17,8 @@ from app.security import require_admin, verify_meta_signature
 from app.services.content import content_fingerprint, validate_draft
 from app.services.research import SourceCandidate, normalize_source
 from app.meta_oauth import authorization_url, exchange_code, discover_account, MetaOAuthError
-from app.token_vault import encrypt_token
+from app.token_vault import encrypt_token, decrypt_token
+from app.meta_oauth import graph_get
 
 settings = get_settings()
 app = FastAPI(title=settings.app_name, version="0.2.1")
@@ -156,6 +157,26 @@ async def admin_status(db: Session = Depends(get_db)):
             "meta_graph_version": settings.meta_graph_version, "publishing_enabled": False,
             "connected_pages": pages,
             "note": "Publishing remains disabled until Meta integration is configured and tested."}
+
+@app.post("/api/v1/admin/assets/{asset_id}/check", dependencies=[Depends(require_admin)])
+async def check_meta_asset(asset_id: int, db: Session = Depends(get_db)):
+    asset = db.get(Asset, asset_id)
+    if not asset:
+        raise HTTPException(status_code=404, detail="Asset not found.")
+    token_row = db.scalar(select(MetaToken).where(MetaToken.asset_external_id == asset.external_id))
+    if not token_row:
+        return {"asset_id": asset.id, "connected": False, "reason": "token_missing"}
+    try:
+        token = decrypt_token(token_row.token_ciphertext)
+        remote = await graph_get("me", token, {"fields": "id,name"})
+        matches = remote.get("id") == asset.external_id
+        if not matches:
+            return {"asset_id": asset.id, "connected": False, "reason": "asset_id_mismatch"}
+        return {"asset_id": asset.id, "connected": True, "remote_name": remote.get("name"),
+                "token_type": token_row.token_type, "granted_scopes": token_row.granted_scopes,
+                "page_tasks": token_row.page_tasks, "expires_at": token_row.expires_at.isoformat() if token_row.expires_at else None}
+    except (RuntimeError, MetaOAuthError):
+        return {"asset_id": asset.id, "connected": False, "reason": "token_invalid_or_unavailable"}
 
 @app.get("/api/v1/admin/assets", dependencies=[Depends(require_admin)])
 async def list_assets(db: Session = Depends(get_db)):
