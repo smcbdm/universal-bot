@@ -1,5 +1,7 @@
+from pathlib import Path
 from fastapi import FastAPI, Request, Response, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from app.config import get_settings
 from app.security import require_admin, verify_meta_signature
 
@@ -44,6 +46,8 @@ async def receive_meta_webhook(request: Request):
     signature = request.headers.get("X-Hub-Signature-256")
     if not verify_meta_signature(raw, signature):
         raise HTTPException(status_code=401, detail="Invalid webhook signature")
-    # A later event processor will persist and enqueue verified events.
-    # Acknowledge only after signature validation; no external action is triggered here.
     return {"received": True}
+
+frontend_dir = Path(__file__).resolve().parent.parent / "frontend"
+if frontend_dir.exists():
+    app.mount("/", StaticFiles(directory=frontend_dir, html=True), name="dashboard")
