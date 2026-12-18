@@ -24,6 +24,7 @@ MAX_ATTEMPTS = 5
 
 async def process_job(job_id: int, job_type: str) -> None:
     db = SessionLocal()
+    follow_up_job_id = None
     try:
         job = db.get(Job, job_id)
         if not job or job.status in {JobStatus.SUCCEEDED, JobStatus.BLOCKED}:
@@ -282,11 +283,21 @@ async def process_job(job_id: int, job_type: str) -> None:
                     idempotency_key=f"research-draft:{job.id}", status=JobStatus.QUEUED)
                 db.add(draft_job)
                 db.flush()
+                follow_up_job_id = draft_job.id
                 job.payload = {**job.payload, "draft_job_id": draft_job.id}
         else:
             job.status = JobStatus.BLOCKED
             job.last_error_code = "unsupported_job_type"
         db.commit()
+        if follow_up_job_id:
+            try:
+                await enqueue_job(follow_up_job_id, "content.draft")
+            except Exception:
+                follow_up = db.get(Job, follow_up_job_id)
+                if follow_up:
+                    follow_up.status = JobStatus.RETRY_WAIT
+                    follow_up.last_error_code = "queue_unavailable"
+                    db.commit()
     except Exception:
         db.rollback()
         logger.exception("Job processing failed; job_id=%s", job_id)
