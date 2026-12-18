@@ -1,6 +1,7 @@
 from pathlib import Path
 import hashlib
 import secrets
+import json
 from datetime import datetime, timedelta, timezone
 from fastapi import FastAPI, Request, Response, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -11,7 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.database import get_db
-from app.models import Asset, AssetType, ContentItem, SourceRecord, MediaRights, Job, JobStatus, AuditLog, OAuthState, MetaToken, SystemControl
+from app.models import Asset, AssetType, ContentItem, SourceRecord, MediaRights, Job, JobStatus, AuditLog, OAuthState, MetaToken, SystemControl, WebhookEvent
 from app.security import require_admin, verify_meta_signature
 from app.services.content import content_fingerprint, validate_draft
 from app.services.research import SourceCandidate, normalize_source
@@ -19,6 +20,7 @@ from app.meta_oauth import authorization_url, exchange_code, discover_account, M
 from app.token_vault import encrypt_token, decrypt_token
 from app.queue import enqueue_job
 from app.meta_oauth import graph_get
+from app.meta_client import MetaGraphClient, MetaAPIError
 
 settings = get_settings()
 app = FastAPI(title=settings.app_name, version="0.2.1")
@@ -263,6 +265,27 @@ async def check_meta_asset(asset_id: int, db: Session = Depends(get_db)):
                 "page_tasks": token_row.page_tasks, "expires_at": token_row.expires_at.isoformat() if token_row.expires_at else None}
     except (RuntimeError, MetaOAuthError):
         return {"asset_id": asset.id, "connected": False, "reason": "token_invalid_or_unavailable"}
+
+@app.post("/api/v1/admin/assets/{asset_id}/subscribe-feed-webhook", dependencies=[Depends(require_admin)])
+async def subscribe_page_feed_webhook(asset_id: int, db: Session = Depends(get_db)):
+    asset = db.get(Asset, asset_id)
+    if not asset or asset.asset_type != AssetType.PAGE:
+        raise HTTPException(status_code=404, detail="Page asset not found.")
+    token_row = db.scalar(select(MetaToken).where(MetaToken.asset_external_id == asset.external_id))
+    if not token_row or token_row.token_type != "page":
+        raise HTTPException(status_code=409, detail="Page token is missing.")
+    required_scopes = {"pages_manage_metadata", "pages_show_list"}
+    if not required_scopes.issubset(set(token_row.granted_scopes or [])):
+        raise HTTPException(status_code=403, detail="Webhook subscription permissions are missing.")
+    if not ({"CREATE_CONTENT", "MANAGE", "MODERATE"} & set(token_row.page_tasks or [])):
+        raise HTTPException(status_code=403, detail="Page task required for webhook subscription is missing.")
+    try:
+        result = await MetaGraphClient(decrypt_token(token_row.token_ciphertext)).post(
+            f"{asset.external_id}/subscribed_apps", {"subscribed_fields": "feed"})
+    except (RuntimeError, MetaAPIError):
+        raise HTTPException(status_code=502, detail="Meta Page webhook subscription failed.")
+    return {"asset_id": asset.id, "subscribed": bool(result.get("success")),
+            "field": "feed", "note": "The Page object and feed field must also be enabled in the Meta App Webhooks dashboard."}
 
 @app.post("/api/v1/admin/assets/{asset_id}/enable", dependencies=[Depends(require_admin)])
 async def enable_asset(asset_id: int, db: Session = Depends(get_db)):
@@ -555,11 +578,36 @@ async def verify_meta_webhook(request: Request):
     raise HTTPException(status_code=403, detail="Webhook verification failed")
 
 @app.post("/webhooks/meta")
-async def receive_meta_webhook(request: Request):
+async def receive_meta_webhook(request: Request, db: Session = Depends(get_db)):
     raw = await request.body()
     if not verify_meta_signature(raw, request.headers.get("X-Hub-Signature-256")):
         raise HTTPException(status_code=401, detail="Invalid webhook signature")
-    return {"received": True}
+    try:
+        payload = json.loads(raw)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Webhook payload is not valid JSON.")
+    if payload.get("object") != "page" or not isinstance(payload.get("entry"), list):
+        raise HTTPException(status_code=400, detail="Unsupported Meta webhook payload.")
+    event_hash = hashlib.sha256(raw).hexdigest()
+    existing = db.scalar(select(WebhookEvent).where(WebhookEvent.event_hash == event_hash))
+    if existing:
+        return {"received": True, "duplicate": True}
+    entries = payload.get("entry", [])
+    event = WebhookEvent(event_hash=event_hash, event_type="page.feed",
+        object_id=str(entries[0].get("id", "")) if entries else "", payload=payload, status="received")
+    db.add(event)
+    db.flush()
+    job = Job(job_type="meta.feed_event", payload={"event_id": event.id},
+        idempotency_key=f"webhook:{event_hash}", status=JobStatus.QUEUED)
+    db.add(job)
+    db.commit()
+    try:
+        await enqueue_job(job.id, job.job_type)
+    except Exception:
+        job.status = JobStatus.RETRY_WAIT
+        job.last_error_code = "queue_unavailable"
+        db.commit()
+    return {"received": True, "duplicate": False}
 
 frontend_dir = Path(__file__).resolve().parent.parent / "frontend"
 if frontend_dir.exists():
