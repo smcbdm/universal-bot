@@ -38,6 +38,8 @@ async def publish_approved_text_post(db: Session, *, asset_id: int, content_id: 
         media_rights_ok=rights_ok)
     if not decision.allowed:
         raise PublicationBlocked(decision.reason)
+    if len(rights) > 1:
+        raise PublicationBlocked("multiple_photo_assets_not_supported")
     token_row = db.scalar(select(MetaToken).where(MetaToken.asset_external_id == asset.external_id))
     if not token_row or token_row.token_type != "page":
         raise PublicationBlocked("page_token_missing")
@@ -72,7 +74,11 @@ async def publish_approved_text_post(db: Session, *, asset_id: int, content_id: 
         raise PublicationBlocked("token_decryption_failed") from exc
     client = MetaGraphClient(token)
     try:
-        result = await client.post(f"{asset.external_id}/feed", {"message": item.body})
+        if rights:
+            result = await client.post(f"{asset.external_id}/photos", {
+                "url": rights[0].media_url, "caption": item.body, "published": "true"})
+        else:
+            result = await client.post(f"{asset.external_id}/feed", {"message": item.body})
     except MetaAPIError as exc:
         publication.status = "failed"
         publication.error_code = "meta_api_rejected"
@@ -85,7 +91,7 @@ async def publish_approved_text_post(db: Session, *, asset_id: int, content_id: 
         publication.error_code = "network_result_unknown"
         db.commit()
         raise PublicationUncertain("network_result_unknown_do_not_retry") from exc
-    post_id = result.get("id")
+    post_id = result.get("post_id") or result.get("id")
     if not post_id:
         publication.status = "uncertain"
         publication.error_code = "meta_response_missing_post_id"
