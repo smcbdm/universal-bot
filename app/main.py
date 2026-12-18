@@ -436,8 +436,15 @@ async def create_job(payload: JobInput, db: Session = Depends(get_db)):
             raise HTTPException(status_code=423, detail="Publishing is disabled by server or system safety switches.")
         if not payload.payload.get("asset_id") or not payload.payload.get("content_id"):
             raise HTTPException(status_code=422, detail="Publishing jobs require asset_id and content_id.")
-        target = db.get(Asset, int(payload.payload["asset_id"]))
-        content = db.get(ContentItem, int(payload.payload["content_id"]))
+        try:
+            target_asset_id = int(payload.payload["asset_id"])
+            target_content_id = int(payload.payload["content_id"])
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=422, detail="asset_id and content_id must be integers.")
+        if target_asset_id <= 0 or target_content_id <= 0:
+            raise HTTPException(status_code=422, detail="asset_id and content_id must be positive integers.")
+        target = db.get(Asset, target_asset_id)
+        content = db.get(ContentItem, target_content_id)
         if not target or target.asset_type != AssetType.PAGE or not target.is_enabled or not content or content.status != "approved":
             raise HTTPException(status_code=422, detail="Target Page or approved content is not eligible.")
     if payload.job_type == "research.request" and not str(payload.payload.get("query", "")).strip():
@@ -449,14 +456,6 @@ async def create_job(payload: JobInput, db: Session = Depends(get_db)):
             validation_content_id = 0
         if validation_content_id <= 0 or not db.get(ContentItem, validation_content_id):
             raise HTTPException(status_code=422, detail="Content validation jobs require an existing content_id.")
-    if payload.job_type == "publish.content":
-        try:
-            target_asset_id = int(payload.payload["asset_id"])
-            target_content_id = int(payload.payload["content_id"])
-        except (TypeError, ValueError):
-            raise HTTPException(status_code=422, detail="asset_id and content_id must be integers.")
-        if target_asset_id <= 0 or target_content_id <= 0:
-            raise HTTPException(status_code=422, detail="asset_id and content_id must be positive integers.")
     existing = db.scalar(select(Job).where(Job.idempotency_key == payload.idempotency_key))
     if existing:
         if existing.job_type != payload.job_type or existing.payload != payload.payload:
