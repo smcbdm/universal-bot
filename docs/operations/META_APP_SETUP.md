@@ -23,3 +23,9 @@ User token được lưu mã hóa để nhận dạng tài khoản và kiểm tr
 ## Xử lý token
 
 Token không được trả về Dashboard hoặc API response. Token được mã hóa bằng Fernet trước khi lưu. Khi đổi khóa mã hóa, phải có quy trình giải mã và mã hóa lại trước khi thay khóa; nếu mất khóa, token cũ không thể giải mã.
+
+
+## Tài liệu chính thức
+- Graph API Versioning: https://developers.facebook.com/docs/graph-api/guides/versioning
+- Graph API Explorer và trạng thái quyền: https://developers.facebook.com/docs/graph-api/guides/explorer
+- Page Feed: https://developers.facebook.com/docs/graph-api/reference/page/feed/
