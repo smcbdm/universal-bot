@@ -139,6 +139,7 @@ async def process_job(job_id: int, job_type: str) -> None:
                             source_token = db.scalar(select(MetaToken).where(
                                 MetaToken.asset_external_id == source.external_id))
                             if (source_token and "pages_manage_engagement" in set(source_token.granted_scopes or [])
+                                and "MODERATE" in set(source_token.page_tasks or [])
                                 and "MODERATE" in set(target_token.page_tasks or [])):
                                 eligible.append(source)
                         if not eligible:
