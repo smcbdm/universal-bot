@@ -10,8 +10,18 @@ async function loadAssets(){
   state.textContent="Dashboard đã xác thực. Page chỉ được bật sau khi kiểm tra quyền.";
   list.textContent=assets.length?assets.map(a=>a.asset_type.toUpperCase()+" · "+a.name+" · "+(a.is_enabled?"Đang bật":"Đang tắt")).join("\\n"):"Chưa có tài sản Meta.";
   window.pageAssetsCache=assets;select.replaceChildren(new Option("Chọn Page",""));
-  for(const asset of assets.filter(a=>a.asset_type==="page")){
-   select.add(new Option(asset.name+" · "+(asset.is_enabled?"ON":"OFF"),String(asset.id)));
+  const pages=assets.filter(a=>a.asset_type==="page"),profiles=assets.filter(a=>a.asset_type==="profile");
+  for(const asset of pages){select.add(new Option(asset.name+" · "+(asset.is_enabled?"ON":"OFF"),String(asset.id)));}
+  document.getElementById("page-count").textContent=pages.filter(x=>x.is_enabled).length+"/"+pages.length;
+  document.getElementById("profile-count").textContent=profiles.length;
+  document.getElementById("page-status").textContent=pages.length?"PAGES ĐÃ KẾT NỐI":"PAGES CHƯA KẾT NỐI";
+  document.getElementById("profile-status").textContent=profiles.length?"PROFILE ĐÃ KẾT NỐI":"PROFILE CHƯA KẾT NỐI";
+  const statusResponse=await fetch("/api/v1/admin/status",{headers:{Authorization:"Bearer "+key}});
+  const status=await statusResponse.json();if(statusResponse.ok){
+   document.getElementById("ai-status").textContent=status.ai_provider_configured?"AI READY":"AI OFF";
+   document.getElementById("ai-provider-status").textContent=status.ai_provider_configured?"PROVIDER ĐÃ CẤU HÌNH":"CHƯA CẤU HÌNH";
+   document.getElementById("publishing-status").textContent=status.publishing_enabled?"READY":"LOCKED";
+   document.getElementById("publishing-detail").textContent=status.publishing_enabled?"ĐÃ BẬT":"CHƯA BẬT";
   }
  }catch(e){adminKey="";state.textContent="Không xác thực được hoặc API chưa sẵn sàng.";list.textContent="";throw e;}
 }
