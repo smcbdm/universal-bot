@@ -81,13 +81,16 @@ Tất cả nguồn dưới đây là tài liệu Meta for Developers, truy cập
 8. Graph API — Page Post Comments: https://developers.facebook.com/docs/graph-api/reference/pagepost/comments/  
    Đọc comments; endpoint này không hỗ trợ Creating.
 
-9. Graph API — Page Photos: https://developers.facebook.com/docs/graph-api/reference/page/photos/  
+9. Graph API — Object Comments: https://developers.facebook.com/docs/graph-api/reference/object/comments/  
+   Endpoint tạo bình luận trên các object được hỗ trợ; yêu cầu Page access token, MODERATE task và `pages_manage_engagement`.
+
+10. Graph API — Page Photos: https://developers.facebook.com/docs/graph-api/reference/page/photos/  
    Đăng ảnh Page, yêu cầu quyền và Page task.
 
-10. Messenger Platform — Send API: https://developers.facebook.com/docs/messenger-platform/send-messages/  
+11. Messenger Platform — Send API: https://developers.facebook.com/docs/messenger-platform/send-messages/  
     Điều kiện gửi tin nhắn, Page access token và sự cho phép/khởi tạo hội thoại từ người nhận.
 
-11. Graph API Overview: https://developers.facebook.com/docs/graph-api/overview  
+12. Graph API Overview: https://developers.facebook.com/docs/graph-api/overview  
     Tổng quan cơ chế Graph API.
 
 ## 5. Những nội dung chưa được kiểm chứng
