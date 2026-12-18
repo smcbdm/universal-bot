@@ -7,8 +7,8 @@ Universal Bot điều phối một Facebook Profile chính và tám Facebook Pag
 - Profile chính tiếp tục do chủ tài khoản đăng bài; User feed Webhooks có thể ghi nhận bài viết khi app được cài/ủy quyền và có `user_posts`.
 - User Feed API không hỗ trợ tạo bài; hệ thống không tự đăng lên Profile.
 - Tám Page có thể được kết nối riêng, kiểm tra quyền và quản lý trạng thái.
-- AI trung tâm tiếp nhận tác vụ nghiên cứu, lưu nguồn, tạo bản thảo có bản đồ chứng cứ và chuyển nội dung qua các cổng kiểm tra. Mỗi Page có cấu hình biên tập và lịch nghiên cứu riêng; tự đăng chỉ áp dụng với nội dung đã phê duyệt.
-- Page publishing chỉ được phép với Page token hợp lệ, Page task phù hợp, nội dung được phê duyệt và các lớp khóa an toàn đã bật.
+- AI trung tâm tiếp nhận tác vụ nghiên cứu, lưu nguồn, tạo bản thảo có bản đồ chứng cứ và chuyển nội dung qua các cổng kiểm tra. Mỗi Page có cấu hình biên tập và lịch nghiên cứu riêng; AI tạo bản thảo theo vai trò Page, tự đăng chỉ áp dụng với nội dung đã phê duyệt.
+- Page publishing hỗ trợ bài văn bản và một ảnh đơn có hồ sơ quyền hợp lệ; yêu cầu Page token, Page task phù hợp, nội dung được phê duyệt và các lớp khóa an toàn đã bật.
 - Page feed Webhooks hỗ trợ theo dõi bài đăng. Hệ thống có luồng bình luận Page-to-Page có điều kiện, giới hạn tần suất và khóa độc lập; reaction tự động không được bật.
 - Có lịch xuất bản nội bộ, idempotency, chống đăng trùng và trạng thái `uncertain` khi không rõ kết quả API.
 
