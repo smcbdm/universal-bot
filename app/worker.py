@@ -6,12 +6,13 @@ from sqlalchemy import select
 from app.database import SessionLocal
 from app.models import Job, JobStatus, ContentItem, SourceRecord, MediaRights
 from app.queue import redis_client, ensure_consumer_group, STREAM, GROUP
+from app.search_provider import SearXNGProvider, SearchProviderError
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("universal_bot.worker")
 CONSUMER = os.getenv("WORKER_NAME", "worker-1")
 
-def process_job(job_id: int, job_type: str) -> None:
+async def process_job(job_id: int, job_type: str) -> None:
     db = SessionLocal()
     try:
         job = db.get(Job, job_id)
@@ -40,8 +41,27 @@ def process_job(job_id: int, job_type: str) -> None:
                     job.status = JobStatus.SUCCEEDED
                     job.last_error_code = ""
         elif job_type == "research.request":
-            job.status = JobStatus.BLOCKED
-            job.last_error_code = "research_provider_not_configured"
+            query = str(job.payload.get("query", "")).strip()
+            try:
+                results = await SearXNGProvider().search(query, limit=10)
+            except SearchProviderError as exc:
+                job.status = JobStatus.BLOCKED
+                job.last_error_code = str(exc)[:64]
+                db.commit()
+                return
+            inserted = 0
+            for result in results:
+                existing = db.scalar(select(SourceRecord).where(SourceRecord.canonical_url == result["canonical_url"]))
+                if existing:
+                    continue
+                db.add(SourceRecord(url=result["url"], canonical_url=result["canonical_url"],
+                    title=result["title"], publisher=result["publisher"], author="",
+                    verification={"status": "unverified", "search_query": query,
+                                  "snippet": result["content"]}))
+                inserted += 1
+            job.status = JobStatus.SUCCEEDED if inserted else JobStatus.BLOCKED
+            job.last_error_code = "" if inserted else "no_new_search_results"
+            job.payload = {**job.payload, "results_saved": inserted}
         else:
             job.status = JobStatus.BLOCKED
             job.last_error_code = "unsupported_job_type"
@@ -59,13 +79,11 @@ async def run_worker():
     logger.info("Worker started: %s", CONSUMER)
     try:
         while True:
-            # Reclaim messages abandoned by a worker for at least one minute.
-            cursor = "0-0"
-            claimed = await client.xautoclaim(STREAM, GROUP, CONSUMER, min_idle_time=60000,
-                                               start_id=cursor, count=10)
+            claimed = await client.xautoclaim(STREAM, GROUP, CONSUMER,
+                min_idle_time=60000, start_id="0-0", count=10)
             for message_id, fields in claimed[1]:
                 try:
-                    process_job(int(fields["job_id"]), fields["job_type"])
+                    await process_job(int(fields["job_id"]), fields["job_type"])
                     await client.xack(STREAM, GROUP, message_id)
                 except Exception:
                     logger.exception("Reclaimed message failed; message_id=%s", message_id)
@@ -73,7 +91,7 @@ async def run_worker():
             for _, messages in batches:
                 for message_id, fields in messages:
                     try:
-                        process_job(int(fields["job_id"]), fields["job_type"])
+                        await process_job(int(fields["job_id"]), fields["job_type"])
                         await client.xack(STREAM, GROUP, message_id)
                     except Exception:
                         logger.exception("Message processing error; message_id=%s", message_id)
