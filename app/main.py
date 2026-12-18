@@ -166,6 +166,7 @@ async def admin_status(db: Session = Depends(get_db)):
             "global_automation_enabled": bool(control and control.automation_enabled and not control.emergency_stop),
             "publishing_enabled": bool(control and control.publishing_enabled and control.automation_enabled and not control.emergency_stop and settings.global_automation_enabled and settings.publishing_enabled),
             "emergency_stop": not control or control.emergency_stop,
+            "interaction_enabled": bool(control and control.interaction_enabled and control.automation_enabled and not control.emergency_stop and settings.interaction_enabled),
             "connected_pages": pages}
 
 @app.get("/api/v1/admin/control", dependencies=[Depends(require_admin)])
