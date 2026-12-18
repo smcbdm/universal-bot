@@ -513,7 +513,7 @@ Nếu phát sinh sự cố ghi repository hoặc trở ngại kỹ thuật, lậ
 
 ## Giai đoạn 9 — Theo dõi và tương tác giữa Profile/Page
 
-**Trạng thái:** CHƯA THỰC HIỆN
+**Trạng thái:** ĐANG THỰC HIỆN
 
 **Mục tiêu:** Triển khai các luồng theo dõi và tương tác theo đúng khả năng đã xác minh, không giả lập chức năng nền tảng không cung cấp.
 
