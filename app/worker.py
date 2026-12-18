@@ -231,8 +231,8 @@ async def dispatch_due_jobs():
     try:
         now = datetime.now(timezone.utc)
         due = db.scalars(select(Job).where(
-            Job.status == JobStatus.PENDING, Job.scheduled_for.is_not(None),
-            Job.scheduled_for <= now).order_by(Job.scheduled_for).limit(20)).all()
+            Job.status.in_([JobStatus.PENDING, JobStatus.RETRY_WAIT, JobStatus.QUEUED]),
+            Job.scheduled_for.is_not(None), Job.scheduled_for <= now).order_by(Job.scheduled_for).limit(20)).all()
         for job in due:
             job.status = JobStatus.QUEUED
         db.commit()
