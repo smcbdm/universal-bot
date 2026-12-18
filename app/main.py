@@ -1,4 +1,8 @@
 from pathlib import Path
+import hashlib
+import secrets
+from datetime import datetime, timedelta, timezone
+from fastapi.responses import RedirectResponse
 from fastapi import FastAPI, Request, Response, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -8,10 +12,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.database import get_db
-from app.models import Asset, AssetType, ContentItem, SourceRecord, MediaRights, Job, AuditLog
+from app.models import Asset, AssetType, ContentItem, SourceRecord, MediaRights, Job, AuditLog, OAuthState, MetaToken
 from app.security import require_admin, verify_meta_signature
 from app.services.content import content_fingerprint, validate_draft
 from app.services.research import SourceCandidate, normalize_source
+from app.meta_oauth import authorization_url, exchange_code, discover_account, MetaOAuthError
+from app.token_vault import encrypt_token
 
 settings = get_settings()
 app = FastAPI(title=settings.app_name, version="0.2.1")
@@ -55,6 +61,88 @@ class MediaRightsInput(BaseModel):
     license_url: str = Field(default="", max_length=2000)
     attribution_required: bool = True
     permission_evidence: str = Field(min_length=10, max_length=4000)
+
+@app.post("/api/v1/admin/meta/oauth/start", dependencies=[Depends(require_admin)])
+async def start_meta_oauth(db: Session = Depends(get_db)):
+    state = secrets.token_urlsafe(32)
+    row = OAuthState(state_hash=hashlib.sha256(state.encode()).hexdigest(),
+        expires_at=datetime.now(timezone.utc) + timedelta(minutes=10))
+    db.add(row)
+    db.commit()
+    try:
+        url = authorization_url(state)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    return {"authorization_url": url, "expires_in_seconds": 600}
+
+@app.get("/api/v1/meta/oauth/callback")
+async def meta_oauth_callback(request: Request, db: Session = Depends(get_db)):
+    error = request.query_params.get("error")
+    if error:
+        raise HTTPException(status_code=400, detail="Meta authorization was not completed.")
+    code = request.query_params.get("code")
+    state = request.query_params.get("state")
+    if not code or not state:
+        raise HTTPException(status_code=400, detail="Missing OAuth code or state.")
+    state_hash = hashlib.sha256(state.encode()).hexdigest()
+    state_row = db.scalar(select(OAuthState).where(OAuthState.state_hash == state_hash))
+    now = datetime.now(timezone.utc)
+    if not state_row or state_row.used_at is not None or state_row.expires_at < now:
+        raise HTTPException(status_code=400, detail="OAuth state is invalid, expired or already used.")
+    state_row.used_at = now
+    db.commit()
+    try:
+        token_data = await exchange_code(code)
+        user_token = token_data["access_token"]
+        me, pages, permissions = await discover_account(user_token)
+        expiry = now + timedelta(seconds=int(token_data.get("expires_in", 0))) if token_data.get("expires_in") else None
+        profile = db.scalar(select(Asset).where(Asset.external_id == me["id"]))
+        if profile is None:
+            profile = Asset(external_id=me["id"], name=me.get("name", "Facebook Profile"),
+                            asset_type=AssetType.PROFILE, is_enabled=False, permission_snapshot={})
+            db.add(profile)
+        profile.permission_snapshot = {"granted_scopes": permissions, "source": "oauth"}
+        profile_token = db.scalar(select(MetaToken).where(MetaToken.asset_external_id == me["id"]))
+        if profile_token is None:
+            profile_token = MetaToken(asset_external_id=me["id"], token_ciphertext=encrypt_token(user_token),
+                token_type="user", expires_at=expiry, granted_scopes=permissions, page_tasks=[])
+            db.add(profile_token)
+        else:
+            profile_token.token_ciphertext = encrypt_token(user_token)
+            profile_token.expires_at = expiry
+            profile_token.granted_scopes = permissions
+        saved_pages = 0
+        for page in pages:
+            if not page.get("id") or not page.get("access_token"):
+                continue
+            page_asset = db.scalar(select(Asset).where(Asset.external_id == page["id"]))
+            tasks = page.get("tasks", [])
+            if page_asset is None:
+                page_asset = Asset(external_id=page["id"], name=page.get("name", "Facebook Page"),
+                    asset_type=AssetType.PAGE, is_enabled=False, permission_snapshot={})
+                db.add(page_asset)
+            page_asset.name = page.get("name", "Facebook Page")
+            page_asset.permission_snapshot = {"granted_scopes": permissions, "tasks": tasks, "source": "oauth"}
+            page_token = db.scalar(select(MetaToken).where(MetaToken.asset_external_id == page["id"]))
+            if page_token is None:
+                page_token = MetaToken(asset_external_id=page["id"], token_ciphertext=encrypt_token(page["access_token"]),
+                    token_type="page", expires_at=expiry, granted_scopes=permissions, page_tasks=tasks)
+                db.add(page_token)
+            else:
+                page_token.token_ciphertext = encrypt_token(page["access_token"])
+                page_token.expires_at = expiry
+                page_token.granted_scopes = permissions
+                page_token.page_tasks = tasks
+            saved_pages += 1
+        db.add(AuditLog(actor="meta_oauth", action="meta.oauth.connected", resource_type="account",
+            resource_id=me["id"], outcome="success", details={"page_count": saved_pages}))
+        db.commit()
+        return {"connected": True, "profile_registered": True, "pages_discovered": saved_pages,
+                "granted_permissions": permissions,
+                "note": "Assets are registered but remain disabled until individual capability checks and explicit activation."}
+    except (MetaOAuthError, RuntimeError) as exc:
+        db.rollback()
+        raise HTTPException(status_code=502, detail="Meta OAuth exchange or asset discovery failed. Check server logs and app configuration.") from exc
 
 @app.get("/health")
 async def health():
