@@ -8,6 +8,8 @@ from app.models import Job, JobStatus, ContentItem, SourceRecord, MediaRights
 from app.queue import redis_client, ensure_consumer_group, STREAM, GROUP
 from app.search_provider import SearXNGProvider, SearchProviderError
 from app.services.publisher import publish_approved_text_post, PublicationBlocked, PublicationUncertain
+from app.ai_provider import ChatCompletionsProvider, AIProviderError
+from app.services.content import content_fingerprint
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("universal_bot.worker")
@@ -42,6 +44,32 @@ async def process_job(job_id: int, job_type: str) -> None:
                     item.status = "ready_for_review"
                     job.status = JobStatus.SUCCEEDED
                     job.last_error_code = ""
+        elif job_type == "content.draft":
+            source_ids = job.payload.get("source_ids", [])
+            source_rows = db.scalars(select(SourceRecord).where(SourceRecord.id.in_(source_ids))).all() if source_ids else []
+            if not source_ids or len(source_rows) != len(set(source_ids)):
+                job.status = JobStatus.BLOCKED
+                job.last_error_code = "source_records_missing"
+            else:
+                source_data = [{"id": row.id, "url": row.url, "title": row.title,
+                    "publisher": row.publisher, "snippet": (row.verification or {}).get("snippet", "")}
+                    for row in source_rows]
+                try:
+                    draft = await ChatCompletionsProvider().draft_content(
+                        query=str(job.payload.get("query", "")), sources=source_data)
+                    item = ContentItem(title=draft["title"], body=draft["body"],
+                        source_ids=[row.id for row in source_rows], media_right_ids=[],
+                        evidence_map=draft["evidence_map"],
+                        content_hash=content_fingerprint(draft["title"], draft["body"]),
+                        status="draft")
+                    db.add(item)
+                    db.flush()
+                    job.payload = {**job.payload, "content_id": item.id}
+                    job.status = JobStatus.SUCCEEDED
+                    job.last_error_code = ""
+                except AIProviderError as exc:
+                    job.status = JobStatus.BLOCKED
+                    job.last_error_code = str(exc)[:64]
         elif job_type == "publish.content":
             try:
                 publication = await publish_approved_text_post(db,
