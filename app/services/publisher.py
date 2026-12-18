@@ -48,18 +48,18 @@ async def publish_approved_text_post(db: Session, *, asset_id: int, content_id: 
         raise PublicationBlocked("required_page_permissions_missing")
     if "CREATE_CONTENT" not in set(token_row.page_tasks or []):
         raise PublicationBlocked("page_create_content_task_missing")
-    daily_count = db.scalar(select(func.count()).select_from(Publication).where(
-        Publication.asset_external_id == asset.external_id,
-        Publication.created_at >= datetime.now(timezone.utc) - timedelta(hours=24),
-        Publication.status.in_(["submitting", "published", "uncertain"]))) or 0
-    if daily_count >= 10:
-        raise PublicationBlocked("daily_page_publish_limit_reached")
     key = hashlib.sha256(f"{asset.external_id}:{item.id}".encode()).hexdigest()
     previous = db.scalar(select(Publication).where(Publication.idempotency_key == key))
     if previous:
         if previous.status == "published":
             return previous
         raise PublicationUncertain("publication_attempt_already_exists_do_not_retry")
+    daily_count = db.scalar(select(func.count()).select_from(Publication).where(
+        Publication.asset_external_id == asset.external_id,
+        Publication.created_at >= datetime.now(timezone.utc) - timedelta(hours=24),
+        Publication.status.in_(["submitting", "published", "uncertain"]))) or 0
+    if daily_count >= 10:
+        raise PublicationBlocked("daily_page_publish_limit_reached")
     publication = Publication(idempotency_key=key, content_id=item.id,
         asset_external_id=asset.external_id, status="submitting",
         platform_post_id="", error_code="")
