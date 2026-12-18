@@ -10,7 +10,8 @@ Luồng Page discovery và xuất bản hiện cần các quyền được khai 
 - `pages_show_list`
 - `pages_read_engagement`
 - `pages_manage_posts`
-- `pages_manage_engagement` dành cho các luồng tương tác sẽ triển khai sau khi endpoint được xác minh.
+- `pages_manage_engagement` dành cho các luồng bình luận đã được xác minh.
+- `pages_manage_metadata` để đăng ký Page feed Webhooks.
 
 OAuth thành công không đồng nghĩa mọi Page task đã được cấp. Hệ thống lưu Page tasks từ `/me/accounts`; chỉ Page có `CREATE_CONTENT` mới đủ điều kiện bật xuất bản.
 
@@ -29,3 +30,7 @@ Token không được trả về Dashboard hoặc API response. Token được m
 - Graph API Versioning: https://developers.facebook.com/docs/graph-api/guides/versioning
 - Graph API Explorer và trạng thái quyền: https://developers.facebook.com/docs/graph-api/guides/explorer
 - Page Feed: https://developers.facebook.com/docs/graph-api/reference/page/feed/
+
+- Page Webhooks setup: https://developers.facebook.com/docs/graph-api/webhooks/getting-started/webhooks-for-pages
+- Page Subscribed Apps: https://developers.facebook.com/docs/graph-api/reference/page/subscribed_apps
+- Object Comments: https://developers.facebook.com/docs/graph-api/reference/v27.0/object/comments/
