@@ -122,7 +122,8 @@ async def process_job(job_id: int, job_type: str) -> None:
                             continue
                         target_token = db.scalar(select(MetaToken).where(
                             MetaToken.asset_external_id == target.external_id))
-                        if not target_token or "MODERATE" not in set(target_token.page_tasks or []):
+                        if (not target_token or "MODERATE" not in set(target_token.page_tasks or []) or
+                            "pages_manage_engagement" not in set(target_token.granted_scopes or [])):
                             continue
                         owner_id = (target.permission_snapshot or {}).get("connected_user_id")
                         if not owner_id:
