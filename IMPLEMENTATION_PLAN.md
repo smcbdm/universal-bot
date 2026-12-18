@@ -592,10 +592,11 @@ Nếu phát sinh sự cố ghi repository hoặc trở ngại kỹ thuật, lậ
 10.12. Chỉ chuyển sang vận hành chính thức khi các tiêu chí an toàn, chất lượng, phục hồi và quyền truy cập đạt yêu cầu.
 
 **Đầu ra bắt buộc:**
-- Analytics Engine.
-- Dashboard giám sát.
+- Analytics Engine nội bộ và endpoint Page Insights có điều kiện.
+- Dashboard giám sát, audit log và trạng thái worker heartbeat.
+- Health checks cho API, worker, database và queue.
 - Cảnh báo và quy trình xử lý sự cố.
-- Hồ sơ kiểm thử bảo mật, tải và phục hồi.
+- Cấu hình HTTPS production, backup/restore và hồ sơ kiểm thử bảo mật, tải, phục hồi.
 - Tài liệu vận hành liên tục.
 
 **Tiêu chí nghiệm thu:**
