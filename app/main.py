@@ -332,6 +332,37 @@ async def subscribe_user_feed_webhook():
             "object": "user", "fields": ["feed"],
             "note": "The connected Profile must install/authorize the app and grant the relevant permission. App Review may be required in Live mode."}
 
+@app.get("/api/v1/admin/assets/{asset_id}/insights", dependencies=[Depends(require_admin)])
+async def get_page_insights(asset_id: int, period: str = "day", db: Session = Depends(get_db)):
+    if period not in {"day", "week", "days_28"}:
+        raise HTTPException(status_code=422, detail="period must be day, week or days_28.")
+    asset = db.get(Asset, asset_id)
+    if not asset or asset.asset_type != AssetType.PAGE:
+        raise HTTPException(status_code=404, detail="Page asset not found.")
+    token_row = db.scalar(select(MetaToken).where(MetaToken.asset_external_id == asset.external_id))
+    if not token_row or token_row.token_type != "page":
+        raise HTTPException(status_code=409, detail="Page token is missing.")
+    required_scopes = {"read_insights", "pages_read_engagement"}
+    if not required_scopes.issubset(set(token_row.granted_scopes or [])):
+        raise HTTPException(status_code=403, detail="Insights permissions are missing.")
+    if "ANALYZE" not in set(token_row.page_tasks or []):
+        raise HTTPException(status_code=403, detail="Page ANALYZE task is missing.")
+    until = datetime.now(timezone.utc)
+    since = until - timedelta(days=30)
+    try:
+        result = await MetaGraphClient(decrypt_token(token_row.token_ciphertext)).get(
+            f"{asset.external_id}/insights",
+            {"metric": "page_post_engagements,page_impressions",
+             "period": period, "since": int(since.timestamp()), "until": int(until.timestamp())})
+    except (RuntimeError, MetaAPIError):
+        raise HTTPException(status_code=502, detail="Meta Page Insights request failed.")
+    db.add(AuditLog(actor="admin", action="page.insights.read", resource_type="page",
+        resource_id=asset.external_id, outcome="success", details={"period": period}))
+    db.commit()
+    return {"page_id": asset.external_id, "page_name": asset.name,
+            "period": period, "since": since.isoformat(), "until": until.isoformat(),
+            "data": result.get("data", [])}
+
 @app.post("/api/v1/admin/assets/{asset_id}/subscribe-feed-webhook", dependencies=[Depends(require_admin)])
 async def subscribe_page_feed_webhook(asset_id: int, db: Session = Depends(get_db)):
     asset = db.get(Asset, asset_id)
