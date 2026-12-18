@@ -126,7 +126,7 @@ async function createDraftJob(){
  const query=document.getElementById("draft-query").value.trim();
  const ids=document.getElementById("draft-source-ids").value.split(",").map(x=>Number(x.trim())).filter(x=>Number.isInteger(x)&&x>0);
  if(!query||!ids.length)return;
- try{const result=await adminJson("/api/v1/admin/jobs",{job_type:"content.draft",payload:{query,source_ids:ids},idempotency_key:requestKey()});document.getElementById("content-list").textContent="Đã tạo tác vụ AI #"+result.id+". Tải bản thảo lại sau khi worker xử lý.";}
+ try{const targetAssetId=Number(document.getElementById("page-select").value)||null;const payload={query,source_ids:ids};if(targetAssetId)payload.target_asset_id=targetAssetId;const result=await adminJson("/api/v1/admin/jobs",{job_type:"content.draft",payload,idempotency_key:requestKey()});document.getElementById("content-list").textContent="Đã tạo tác vụ AI #"+result.id+". Tải bản thảo lại sau khi worker xử lý.";}
  catch(e){document.getElementById("content-list").textContent="Không tạo được bản thảo: "+e.message;}
 }
 async function loadContent(){
