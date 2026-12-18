@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from app.database import SessionLocal
 from app.config import get_settings
-from app.models import Job, JobStatus, ContentItem, SourceRecord, MediaRights, WebhookEvent, Asset, AssetType, MetaToken, SystemControl, InteractionAction, ProfilePost
+from app.models import Job, JobStatus, ContentItem, SourceRecord, MediaRights, WebhookEvent, Asset, AssetType, MetaToken, SystemControl, InteractionAction, ProfilePost, PageStrategy
 from app.queue import redis_client, ensure_consumer_group, enqueue_job, STREAM, GROUP
 from app.search_provider import SearXNGProvider, SearchProviderError
 from app.services.publisher import publish_approved_text_post, PublicationBlocked, PublicationUncertain
@@ -209,11 +209,21 @@ async def process_job(job_id: int, job_type: str) -> None:
                     "publisher": row.publisher, "snippet": (row.verification or {}).get("snippet", "")}
                     for row in source_rows]
                 try:
+                    target_asset = db.get(Asset, int(job.payload["target_asset_id"])) if job.payload.get("target_asset_id") else None
+                    strategy = db.scalar(select(PageStrategy).where(
+                        PageStrategy.asset_external_id == target_asset.external_id)) if target_asset else None
+                    editorial_context = ({
+                        "role": strategy.editorial_role, "audience": strategy.audience,
+                        "tone": strategy.tone, "topics": strategy.topics,
+                        "prohibited_topics": strategy.prohibited_topics
+                    } if strategy else {})
                     draft = await ChatCompletionsProvider().draft_content(
-                        query=str(job.payload.get("query", "")), sources=source_data)
+                        query=str(job.payload.get("query", "")), sources=source_data,
+                        editorial_context=editorial_context)
                     item = ContentItem(title=draft["title"], body=draft["body"],
                         source_ids=[row.id for row in source_rows], media_right_ids=[],
                         evidence_map=draft["evidence_map"],
+                        target_asset_ids=[target_asset.external_id] if target_asset else [],
                         content_hash=content_fingerprint(draft["title"], draft["body"]),
                         status="draft")
                     db.add(item)
@@ -248,18 +258,31 @@ async def process_job(job_id: int, job_type: str) -> None:
                 db.commit()
                 return
             inserted = 0
+            source_ids = []
             for result in results:
                 existing = db.scalar(select(SourceRecord).where(SourceRecord.canonical_url == result["canonical_url"]))
                 if existing:
+                    source_ids.append(existing.id)
                     continue
-                db.add(SourceRecord(url=result["url"], canonical_url=result["canonical_url"],
+                row = SourceRecord(url=result["url"], canonical_url=result["canonical_url"],
                     title=result["title"], publisher=result["publisher"], author="",
                     verification={"status": "unverified", "search_query": query,
-                                  "snippet": result["content"]}))
+                                  "snippet": result["content"]})
+                db.add(row)
+                db.flush()
+                source_ids.append(row.id)
                 inserted += 1
-            job.status = JobStatus.SUCCEEDED if inserted else JobStatus.BLOCKED
-            job.last_error_code = "" if inserted else "no_new_search_results"
-            job.payload = {**job.payload, "results_saved": inserted}
+            job.status = JobStatus.SUCCEEDED if source_ids else JobStatus.BLOCKED
+            job.last_error_code = "" if source_ids else "no_search_results"
+            job.payload = {**job.payload, "results_saved": inserted, "source_ids": source_ids}
+            if source_ids and job.payload.get("auto_draft"):
+                draft_job = Job(job_type="content.draft",
+                    payload={"query": query, "source_ids": source_ids,
+                             "target_asset_id": job.payload.get("target_asset_id")},
+                    idempotency_key=f"research-draft:{job.id}", status=JobStatus.QUEUED)
+                db.add(draft_job)
+                db.flush()
+                job.payload = {**job.payload, "draft_job_id": draft_job.id}
         else:
             job.status = JobStatus.BLOCKED
             job.last_error_code = "unsupported_job_type"
