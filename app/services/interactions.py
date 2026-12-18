@@ -45,18 +45,18 @@ async def create_page_comment(db: Session, *, source_asset_id: int, target_asset
         raise InteractionBlocked("pages_manage_engagement_missing")
     if "MODERATE" not in set(target_token.page_tasks or []):
         raise InteractionBlocked("target_page_moderate_task_missing")
-    recent_count = db.scalar(select(func.count()).select_from(InteractionAction).where(
-        InteractionAction.source_asset_id == source.external_id,
-        InteractionAction.created_at >= datetime.now(timezone.utc) - timedelta(hours=24),
-        InteractionAction.status.in_(["submitting", "published", "uncertain"]))) or 0
-    if recent_count >= 5:
-        raise InteractionBlocked("daily_comment_limit_reached")
     key = hashlib.sha256(f"{source.external_id}:{target_post_id}".encode()).hexdigest()
     previous = db.scalar(select(InteractionAction).where(InteractionAction.idempotency_key == key))
     if previous:
         if previous.status == "published":
             return previous
         raise InteractionUncertain("interaction_attempt_already_exists_do_not_retry")
+    recent_count = db.scalar(select(func.count()).select_from(InteractionAction).where(
+        InteractionAction.source_asset_id == source.external_id,
+        InteractionAction.created_at >= datetime.now(timezone.utc) - timedelta(hours=24),
+        InteractionAction.status.in_(["submitting", "published", "uncertain"]))) or 0
+    if recent_count >= 5:
+        raise InteractionBlocked("daily_comment_limit_reached")
     action = InteractionAction(idempotency_key=key, source_asset_id=source.external_id,
         target_asset_id=target.external_id, target_post_id=target_post_id,
         action_type="comment", message=message, status="submitting",
