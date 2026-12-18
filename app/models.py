@@ -52,6 +52,7 @@ class ContentItem(Base):
     source_ids: Mapped[list] = mapped_column(JSON, default=list)
     media_right_ids: Mapped[list] = mapped_column(JSON, default=list)
     evidence_map: Mapped[list] = mapped_column(JSON, default=list)
+    target_asset_ids: Mapped[list] = mapped_column(JSON, default=list)
     content_hash: Mapped[str] = mapped_column(String(64), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
