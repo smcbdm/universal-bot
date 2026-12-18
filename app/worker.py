@@ -8,7 +8,7 @@ from sqlalchemy import select
 from app.database import SessionLocal
 from app.config import get_settings
 from app.models import Job, JobStatus, ContentItem, SourceRecord, MediaRights, WebhookEvent, Asset, AssetType, MetaToken, SystemControl, InteractionAction
-from app.queue import redis_client, ensure_consumer_group, STREAM, GROUP
+from app.queue import redis_client, ensure_consumer_group, enqueue_job, STREAM, GROUP
 from app.search_provider import SearXNGProvider, SearchProviderError
 from app.services.publisher import publish_approved_text_post, PublicationBlocked, PublicationUncertain
 from app.ai_provider import ChatCompletionsProvider, AIProviderError
@@ -226,12 +226,37 @@ async def process_job(job_id: int, job_type: str) -> None:
     finally:
         db.close()
 
+async def dispatch_due_jobs():
+    db = SessionLocal()
+    try:
+        now = datetime.now(timezone.utc)
+        due = db.scalars(select(Job).where(
+            Job.status == JobStatus.PENDING, Job.scheduled_for.is_not(None),
+            Job.scheduled_for <= now).order_by(Job.scheduled_for).limit(20)).all()
+        for job in due:
+            job.status = JobStatus.QUEUED
+        db.commit()
+        for job in due:
+            try:
+                await enqueue_job(job.id, job.job_type)
+            except Exception:
+                job.status = JobStatus.RETRY_WAIT
+                job.last_error_code = "queue_unavailable"
+                db.commit()
+    finally:
+        db.close()
+
 async def run_worker():
     client = redis_client()
     await ensure_consumer_group(client)
     logger.info("Worker started: %s", CONSUMER)
     try:
+        last_schedule_scan = 0.0
         while True:
+            now_monotonic = asyncio.get_running_loop().time()
+            if now_monotonic - last_schedule_scan >= 10:
+                await dispatch_due_jobs()
+                last_schedule_scan = now_monotonic
             claimed = await client.xautoclaim(STREAM, GROUP, CONSUMER,
                 min_idle_time=60000, start_id="0-0", count=10)
             for message_id, fields in claimed[1]:
