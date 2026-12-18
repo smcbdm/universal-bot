@@ -84,3 +84,83 @@ document.getElementById("enable-interaction").addEventListener("click",async()=>
  try{const data=await adminPost("/api/v1/admin/control/interaction?enabled=true");document.getElementById("meta-state").textContent=JSON.stringify(data);}
  catch(e){document.getElementById("meta-state").textContent="Interaction chưa thể bật: "+e.message;}
 });
+
+function requestKey(){return (window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+"-"+Math.random().toString(16).slice(2);}
+async function adminJson(path,body){
+ const key=await ensureKey();if(!key)return null;
+ const response=await fetch(path,{method:"POST",headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify(body)});
+ const data=await response.json();if(!response.ok)throw new Error(data.detail||"Request failed");return data;
+}
+async function loadSources(){
+ const key=await ensureKey();if(!key)return;
+ const list=document.getElementById("source-list");list.textContent="Đang tải nguồn…";
+ try{
+  const response=await fetch("/api/v1/admin/sources",{headers:{Authorization:"Bearer "+key}});
+  const data=await response.json();if(!response.ok)throw new Error(data.detail||"Request failed");
+  list.replaceChildren();
+  if(!data.length){list.textContent="Chưa có nguồn.";return;}
+  for(const source of data){
+   const card=document.createElement("article");card.className="source-card";
+   const title=document.createElement("b");title.textContent="#"+source.id+" · "+(source.title||source.publisher||source.url);
+   const status=document.createElement("small");status.textContent="Trạng thái: "+((source.verification||{}).status||"unverified");
+   const link=document.createElement("a");link.href=source.url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Mở nguồn";
+   const verify=document.createElement("button");verify.textContent="Xác minh";
+   verify.addEventListener("click",async()=>{
+    if(!window.confirm("Bạn đã trực tiếp kiểm tra nguồn sơ cấp và ít nhất một nguồn đối chiếu?"))return;
+    const urls=window.prompt("Nhập URL nguồn đối chiếu, mỗi dòng một URL:")||"";
+    const note=window.prompt("Ghi chú kiểm chứng:")||"";
+    if(!note.trim())return;
+    try{await adminJson("/api/v1/admin/sources/"+source.id+"/verify",{primary_source_checked:true,corroborating_source_urls:urls.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean),conflicts_found:false,reviewer_note:note});await loadSources();}
+    catch(e){alert("Không xác minh được: "+e.message);}
+   });
+   card.append(title,status,link,verify);list.append(card);
+  }
+ }catch(e){list.textContent="Không tải được nguồn: "+e.message;}
+}
+async function createResearchJob(){
+ const query=document.getElementById("research-query").value.trim();if(!query)return;
+ try{const result=await adminJson("/api/v1/admin/jobs",{job_type:"research.request",payload:{query},idempotency_key:requestKey()});document.getElementById("source-list").textContent="Đã tạo tác vụ nghiên cứu #"+result.id+". Tải nguồn lại sau khi worker xử lý.";}
+ catch(e){document.getElementById("source-list").textContent="Không tạo được tác vụ: "+e.message;}
+}
+async function createDraftJob(){
+ const query=document.getElementById("draft-query").value.trim();
+ const ids=document.getElementById("draft-source-ids").value.split(",").map(x=>Number(x.trim())).filter(x=>Number.isInteger(x)&&x>0);
+ if(!query||!ids.length)return;
+ try{const result=await adminJson("/api/v1/admin/jobs",{job_type:"content.draft",payload:{query,source_ids:ids},idempotency_key:requestKey()});document.getElementById("content-list").textContent="Đã tạo tác vụ AI #"+result.id+". Tải bản thảo lại sau khi worker xử lý.";}
+ catch(e){document.getElementById("content-list").textContent="Không tạo được bản thảo: "+e.message;}
+}
+async function loadContent(){
+ const key=await ensureKey();if(!key)return;
+ const list=document.getElementById("content-list");
+ try{const response=await fetch("/api/v1/admin/content",{headers:{Authorization:"Bearer "+key}});const data=await response.json();if(!response.ok)throw new Error(data.detail||"Request failed");
+ list.replaceChildren();if(!data.length){list.textContent="Chưa có bản thảo.";return;}
+ for(const item of data){const row=document.createElement("article");row.className="source-card";const title=document.createElement("b");title.textContent="#"+item.id+" · "+item.title;const status=document.createElement("small");status.textContent="Trạng thái: "+item.status;row.append(title,status);list.append(row);}
+ }catch(e){list.textContent="Không tải được bản thảo: "+e.message;}
+}
+async function validateContent(){
+ const id=Number(document.getElementById("content-id").value);if(!Number.isInteger(id)||id<=0)return;
+ try{const result=await adminJson("/api/v1/admin/jobs",{job_type:"content.validate",payload:{content_id:id},idempotency_key:requestKey()});document.getElementById("content-list").textContent="Đã gửi kiểm tra nội dung, tác vụ #"+result.id;}
+ catch(e){document.getElementById("content-list").textContent="Không gửi được tác vụ: "+e.message;}
+}
+async function approveContent(){
+ const id=Number(document.getElementById("content-id").value);if(!Number.isInteger(id)||id<=0)return;
+ try{const result=await adminPost("/api/v1/admin/content/"+id+"/approve");document.getElementById("content-list").textContent="Đã phê duyệt: "+JSON.stringify(result);await loadContent();}
+ catch(e){document.getElementById("content-list").textContent="Không phê duyệt được: "+e.message;}
+}
+async function schedulePublish(){
+ const pageId=Number(document.getElementById("page-select").value);
+ const contentId=Number(document.getElementById("publish-content-id").value);
+ if(!pageId||!contentId){document.getElementById("content-list").textContent="Chọn Page và nhập Content ID.";return;}
+ const local=document.getElementById("publish-schedule").value;
+ const body={job_type:"publish.content",payload:{asset_id:pageId,content_id:contentId},idempotency_key:requestKey()};
+ if(local){const date=new Date(local);if(Number.isNaN(date.getTime()))return;body.scheduled_for=date.toISOString();}
+ try{const result=await adminJson("/api/v1/admin/jobs",body);document.getElementById("content-list").textContent="Đã tạo tác vụ xuất bản: "+JSON.stringify(result);}
+ catch(e){document.getElementById("content-list").textContent="Không tạo được lịch đăng: "+e.message;}
+}
+document.getElementById("load-sources").addEventListener("click",loadSources);
+document.getElementById("run-research").addEventListener("click",createResearchJob);
+document.getElementById("create-draft").addEventListener("click",createDraftJob);
+document.getElementById("load-content").addEventListener("click",loadContent);
+document.getElementById("validate-content").addEventListener("click",validateContent);
+document.getElementById("approve-content").addEventListener("click",approveContent);
+document.getElementById("schedule-publish").addEventListener("click",schedulePublish);
