@@ -11,6 +11,7 @@ from app.database import get_db
 from app.models import Asset, AssetType, ContentItem, SourceRecord, MediaRights, Job, AuditLog
 from app.security import require_admin, verify_meta_signature
 from app.services.content import content_fingerprint, validate_draft
+from app.services.research import SourceCandidate, normalize_source
 
 settings = get_settings()
 app = FastAPI(title=settings.app_name, version="0.2.1")
@@ -32,6 +33,28 @@ class DraftInput(BaseModel):
     body: str = Field(min_length=1)
     source_ids: list[int] = Field(default_factory=list)
     media_right_ids: list[int] = Field(default_factory=list)
+
+class SourceInput(BaseModel):
+    url: str = Field(min_length=10, max_length=2000)
+    title: str = Field(default="", max_length=500)
+    publisher: str = Field(default="", max_length=255)
+    author: str = Field(default="", max_length=255)
+    published_at: str | None = None
+
+class SourceVerificationInput(BaseModel):
+    primary_source_checked: bool = False
+    corroborating_source_urls: list[str] = Field(default_factory=list)
+    conflicts_found: bool = False
+    reviewer_note: str = Field(min_length=10, max_length=2000)
+
+class MediaRightsInput(BaseModel):
+    media_url: str = Field(min_length=10, max_length=2000)
+    creator: str = Field(default="", max_length=255)
+    rights_holder: str = Field(default="", max_length=255)
+    license_name: str = Field(min_length=1, max_length=255)
+    license_url: str = Field(default="", max_length=2000)
+    attribution_required: bool = True
+    permission_evidence: str = Field(min_length=10, max_length=4000)
 
 @app.get("/health")
 async def health():
@@ -71,6 +94,69 @@ async def create_asset(payload: AssetInput, db: Session = Depends(get_db)):
     return {"id": row.id, "external_id": row.external_id, "name": row.name,
             "asset_type": row.asset_type.value, "is_enabled": row.is_enabled}
 
+@app.post("/api/v1/admin/sources", dependencies=[Depends(require_admin)], status_code=201)
+async def create_source(payload: SourceInput, db: Session = Depends(get_db)):
+    try:
+        normalized = normalize_source(SourceCandidate(url=payload.url, title=payload.title,
+            publisher=payload.publisher, author=payload.author, published_at=payload.published_at))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    row = SourceRecord(url=normalized["url"], canonical_url=normalized["canonical_url"],
+        title=normalized["title"], publisher=normalized["publisher"], author=normalized["author"],
+        verification={"status": "unverified"})
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return {"id": row.id, "canonical_url": row.canonical_url, "verification": row.verification}
+
+@app.post("/api/v1/admin/sources/{source_id}/verify", dependencies=[Depends(require_admin)])
+async def verify_source(source_id: int, payload: SourceVerificationInput, db: Session = Depends(get_db)):
+    row = db.get(SourceRecord, source_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="Source not found.")
+    valid_urls = [u for u in payload.corroborating_source_urls if u.startswith("https://")]
+    if payload.conflicts_found:
+        status = "conflicting"
+    elif payload.primary_source_checked and valid_urls:
+        status = "corroborated"
+    elif payload.primary_source_checked:
+        status = "primary_only"
+    else:
+        status = "unverified"
+    row.verification = {"status": status, "primary_source_checked": payload.primary_source_checked,
+        "corroborating_source_urls": valid_urls, "conflicts_found": payload.conflicts_found,
+        "reviewer_note": payload.reviewer_note, "reviewed_by": "admin"}
+    db.add(AuditLog(actor="admin", action="source.verify", resource_type="source",
+        resource_id=str(row.id), outcome="success", details={"status": status}))
+    db.commit()
+    return {"id": row.id, "verification": row.verification}
+
+@app.post("/api/v1/admin/media-rights", dependencies=[Depends(require_admin)], status_code=201)
+async def create_media_rights(payload: MediaRightsInput, db: Session = Depends(get_db)):
+    if not payload.media_url.startswith("https://"):
+        raise HTTPException(status_code=422, detail="Media URL must use HTTPS.")
+    row = MediaRights(media_url=payload.media_url, creator=payload.creator,
+        rights_holder=payload.rights_holder, license_name=payload.license_name,
+        license_url=payload.license_url, attribution_required=payload.attribution_required,
+        permission_evidence=payload.permission_evidence, approved_for_publication=False)
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return {"id": row.id, "approved_for_publication": row.approved_for_publication}
+
+@app.post("/api/v1/admin/media-rights/{rights_id}/approve", dependencies=[Depends(require_admin)])
+async def approve_media_rights(rights_id: int, db: Session = Depends(get_db)):
+    row = db.get(MediaRights, rights_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="Media rights record not found.")
+    if not row.permission_evidence.strip() or not row.license_name.strip():
+        raise HTTPException(status_code=422, detail="License and permission evidence are required.")
+    row.approved_for_publication = True
+    db.add(AuditLog(actor="admin", action="media_rights.approve", resource_type="media_rights",
+        resource_id=str(row.id), outcome="success", details={"license": row.license_name}))
+    db.commit()
+    return {"id": row.id, "approved_for_publication": True}
+
 @app.get("/api/v1/admin/content", dependencies=[Depends(require_admin)])
 async def list_content(db: Session = Depends(get_db), limit: int = 50):
     limit = min(max(limit, 1), 100)
@@ -90,7 +176,7 @@ async def create_draft(payload: DraftInput, db: Session = Depends(get_db)):
         MediaRights.id.in_(payload.media_right_ids))).all() if payload.media_right_ids else []
     if {x.id for x in rights_rows} != set(payload.media_right_ids):
         raise HTTPException(status_code=422, detail="One or more media rights records do not exist.")
-    rights_ok = all(x.approved_for_publication for x in rights_rows)
+    rights_ok = not payload.media_right_ids or all(x.approved_for_publication for x in rights_rows)
     errors = validate_draft(title=payload.title, body=payload.body,
                             source_ids=payload.source_ids, rights_approved=rights_ok)
     if errors:
