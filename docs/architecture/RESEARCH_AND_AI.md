@@ -30,3 +30,11 @@ Mọi media record mặc định chưa được phê duyệt. Quản trị viên
 
 ## Tài liệu provider
 - SearXNG Search API: https://docs.searxng.org/dev/search_api.html
+
+## Chiến lược biên tập theo Page
+
+Mỗi Page có cấu hình riêng: vai trò biên tập, đối tượng độc giả, chủ đề, từ khóa, giọng điệu, chủ đề cần tránh và chu kỳ nghiên cứu/đăng. Không tự gán chủ đề mặc định. Lịch nghiên cứu chỉ chạy khi Page đã được kết nối, bật và có ít nhất một chủ đề.
+
+Khi nghiên cứu định kỳ hoàn tất, hệ thống có thể tự tạo bản thảo AI gắn với Page đích. Bản thảo vẫn ở trạng thái `draft`; nguồn phải được kiểm chứng và nội dung phải được phê duyệt trước khi xuất bản.
+
+Nếu bật `auto_publish`, scheduler chỉ chọn nội dung đã phê duyệt, gắn đúng Page đích và chưa từng được xuất bản. Cờ server, runtime control, emergency stop và Page policy vẫn được áp dụng.
