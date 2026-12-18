@@ -38,7 +38,7 @@ API container chạy Alembic migration trước khi mở cổng 8000. Worker ch�
 
 ## Search provider
 
-Cấu hình `SEARCH_BASE_URL` trỏ tới endpoint SearXNG do tổ chức tự quản lý, bật định dạng JSON trong cấu hình SearXNG và bảo vệ endpoint nội bộ. Không dùng một public instance không kiểm soát cho dữ liệu vận hành nhạy cảm.
+Docker Compose đã khởi chạy SearXNG nội bộ; `SEARCH_BASE_URL` mặc định trỏ tới service này. `searxng/settings.yml` bật JSON output. Thay `SEARXNG_SECRET` bằng giá trị ngẫu nhiên riêng. Không công khai cổng SearXNG ra Internet.
 
 ## AI provider
 
