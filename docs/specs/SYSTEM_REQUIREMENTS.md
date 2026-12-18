@@ -48,3 +48,11 @@ Hệ thống chỉ được coi là vận hành khi triển khai trên máy ch�
 - FR-15: Giữ Profile publishing ở chế độ thủ công vì User Feed edge không hỗ trợ tạo bài.
 - FR-16: Hỗ trợ Page-to-Page comment theo điều kiện quyền, MODERATE task, giới hạn tần suất và emergency stop.
 - FR-17: Không tự động reaction; không tự động bình luận lên Profile post khi chưa có kiểm thử quyền và chính sách.
+
+## Bổ sung chiến lược tự động hóa theo Page
+
+- FR-18: Lưu cấu hình biên tập độc lập cho từng Page: vai trò, độc giả, chủ đề, từ khóa, giọng điệu và nội dung cần tránh.
+- FR-19: Chạy nghiên cứu định kỳ theo chu kỳ cấu hình; không chạy khi Page chưa bật hoặc chưa có chủ đề.
+- FR-20: Tự tạo bản thảo gắn với Page đích sau khi có kết quả nghiên cứu và AI provider hợp lệ.
+- FR-21: Có thể tự xuất bản theo chu kỳ chỉ với nội dung đã được kiểm chứng và phê duyệt; không cho phép tự bỏ qua bước phê duyệt.
+- FR-22: Hỗ trợ bài văn bản và một ảnh đơn có hồ sơ quyền được phê duyệt. Story, video và bài nhiều ảnh chưa nằm trong phạm vi phát hành hiện tại.
