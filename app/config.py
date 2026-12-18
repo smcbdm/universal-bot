@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     meta_app_id: str = ""
     meta_app_secret: str = ""
     meta_redirect_uri: str = ""
-    meta_oauth_scopes: str = "pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_engagement"
+    meta_oauth_scopes: str = "pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_engagement,pages_manage_metadata"
     search_base_url: str = ""
     search_language: str = "vi"
     global_automation_enabled: bool = False
