@@ -110,3 +110,15 @@ Các mục này cần kiểm thử bằng ứng dụng Meta và tài sản thử
 **ĐANG THỰC HIỆN — khảo sát tài liệu công khai đã có kết quả sơ bộ.**
 
 Chưa nghiệm thu Giai đoạn 0 vì các điểm chưa đủ căn cứ và điều kiện thử nghiệm thực tế còn tồn tại. Điều kiện chuyển Giai đoạn 1 vẫn là người dùng xem các giới hạn ảnh hưởng đến mô hình vận hành và quyết định cách xử lý.
+
+
+## Bổ sung khảo sát Webhooks và bình luận (2026-12-19)
+
+- Page Webhooks có thể phát sự kiện feed khi bài viết, reaction, share hoặc bình luận thay đổi. Cần đăng ký field `feed` ở cấp ứng dụng và subscribe từng Page qua `/{page-id}/subscribed_apps`; quyền yêu cầu gồm `pages_manage_metadata` và `pages_show_list`, cùng Page task phù hợp.
+- Object Comments edge hỗ trợ POST bình luận trên các đối tượng PagePost/Post được hỗ trợ. Yêu cầu Page access token của người có MODERATE task trên Page đích và `pages_manage_engagement`.
+- Ma trận không coi các điều kiện trên là bằng chứng rằng mọi cặp Page A→B đều dùng được. Phải kiểm thử token của Page nguồn trên bài Page đích, cùng tài khoản quản lý và Page task thực tế.
+
+Nguồn bổ sung:
+- https://developers.facebook.com/docs/graph-api/webhooks/getting-started/webhooks-for-pages
+- https://developers.facebook.com/docs/graph-api/reference/page/subscribed_apps
+- https://developers.facebook.com/docs/graph-api/reference/v27.0/object/comments/
