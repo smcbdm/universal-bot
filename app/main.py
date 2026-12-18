@@ -12,7 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.database import get_db
-from app.models import Asset, AssetType, ContentItem, SourceRecord, MediaRights, Job, JobStatus, AuditLog, OAuthState, MetaToken, SystemControl, WebhookEvent, Publication, InteractionAction
+from app.models import Asset, AssetType, ContentItem, SourceRecord, MediaRights, Job, JobStatus, AuditLog, OAuthState, MetaToken, SystemControl, WebhookEvent, Publication, InteractionAction, ProfilePost
 from app.security import require_admin, verify_meta_signature
 from app.services.content import content_fingerprint, validate_draft
 from app.services.research import SourceCandidate, normalize_source
@@ -463,6 +463,15 @@ async def approve_media_rights(rights_id: int, db: Session = Depends(get_db)):
     db.commit()
     return {"id": row.id, "approved_for_publication": True}
 
+@app.get("/api/v1/admin/profile-posts", dependencies=[Depends(require_admin)])
+async def list_profile_posts(db: Session = Depends(get_db), limit: int = 50):
+    limit = min(max(limit, 1), 100)
+    rows = db.scalars(select(ProfilePost).order_by(ProfilePost.created_at.desc()).limit(limit)).all()
+    return [{"id": x.id, "profile_external_id": x.profile_external_id,
+             "platform_post_id": x.platform_post_id, "message": x.message,
+             "permalink_url": x.permalink_url, "status": x.status,
+             "created_at": x.created_at.isoformat()} for x in rows]
+
 @app.get("/api/v1/admin/content", dependencies=[Depends(require_admin)])
 async def list_content(db: Session = Depends(get_db), limit: int = 50):
     limit = min(max(limit, 1), 100)
@@ -678,18 +687,20 @@ async def receive_meta_webhook(request: Request, db: Session = Depends(get_db)):
         payload = json.loads(raw)
     except ValueError:
         raise HTTPException(status_code=400, detail="Webhook payload is not valid JSON.")
-    if payload.get("object") != "page" or not isinstance(payload.get("entry"), list):
+    webhook_object = payload.get("object")
+    if webhook_object not in {"page", "user"} or not isinstance(payload.get("entry"), list):
         raise HTTPException(status_code=400, detail="Unsupported Meta webhook payload.")
     event_hash = hashlib.sha256(raw).hexdigest()
     existing = db.scalar(select(WebhookEvent).where(WebhookEvent.event_hash == event_hash))
     if existing:
         return {"received": True, "duplicate": True}
     entries = payload.get("entry", [])
-    event = WebhookEvent(event_hash=event_hash, event_type="page.feed",
+    event = WebhookEvent(event_hash=event_hash, event_type=f"{webhook_object}.feed",
         object_id=str(entries[0].get("id", "")) if entries else "", payload=payload, status="received")
     db.add(event)
     db.flush()
-    job = Job(job_type="meta.feed_event", payload={"event_id": event.id},
+    job_type = "meta.feed_event" if webhook_object == "page" else "meta.user_feed_event"
+    job = Job(job_type=job_type, payload={"event_id": event.id},
         idempotency_key=f"webhook:{event_hash}", status=JobStatus.QUEUED)
     db.add(job)
     db.commit()
