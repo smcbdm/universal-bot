@@ -13,6 +13,7 @@ Luồng Page discovery và xuất bản hiện cần các quyền được khai 
 - `pages_manage_engagement` dành cho các luồng bình luận đã được xác minh.
 - `pages_manage_metadata` để đăng ký Page feed Webhooks.
 - `user_posts` để đọc bài viết Profile trong phạm vi Meta cho phép và nhận User feed Webhooks.
+- `read_insights` để đọc Page Insights.
 
 OAuth thành công không đồng nghĩa mọi Page task đã được cấp. Hệ thống lưu Page tasks từ `/me/accounts`; chỉ Page có `CREATE_CONTENT` mới đủ điều kiện bật xuất bản.
 
@@ -43,3 +44,8 @@ Cấu hình User object và field `feed` trong Meta App Webhooks. Có thể đă
 - User Webhooks: https://developers.facebook.com/docs/graph-api/webhooks/reference/user/
 - App subscriptions edge: https://developers.facebook.com/docs/graph-api/webhooks/subscriptions-edge/
 - User Feed: https://developers.facebook.com/docs/graph-api/reference/user/feed/
+
+Page Insights cần Page access token của người có ANALYZE task, cùng `read_insights` và `pages_read_engagement`. Một số Page có thể không có dữ liệu nếu chưa đạt ngưỡng 100 lượt thích; phần lớn chỉ số cập nhật khoảng mỗi 24 giờ. Hệ thống hiện chỉ truy vấn `page_post_engagements` và `page_impressions` trong cửa sổ 30 ngày.
+
+- Page Insights reference: https://developers.facebook.com/docs/graph-api/reference/insights/
+- Insights API getting started: https://developers.facebook.com/docs/insights/get-started
