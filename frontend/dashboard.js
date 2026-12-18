@@ -208,3 +208,28 @@ async function saveStrategy(){
 document.getElementById("load-strategy").addEventListener("click",loadStrategy);
 document.getElementById("page-select").addEventListener("change",loadStrategy);
 document.getElementById("save-strategy").addEventListener("click",saveStrategy);
+
+async function adminGet(path){
+ const key=await ensureKey();if(!key)return null;
+ const response=await fetch(path,{headers:{Authorization:"Bearer "+key}});
+ const data=await response.json();if(!response.ok)throw new Error(data.detail||"Request failed");return data;
+}
+async function loadAnalytics(){
+ const box=document.getElementById("analytics-list");box.textContent="Đang tải…";
+ try{const data=await adminGet("/api/v1/admin/analytics");box.textContent=JSON.stringify(data,null,2);}
+ catch(e){box.textContent="Không tải được thống kê: "+e.message;}
+}
+async function loadJobs(){
+ const box=document.getElementById("jobs-list");box.textContent="Đang tải…";
+ try{const data=await adminGet("/api/v1/admin/jobs");box.replaceChildren();if(!data.length){box.textContent="Chưa có tác vụ.";return;}
+ for(const job of data){const row=document.createElement("div");row.className="job-row";row.textContent="#"+job.id+" · "+job.job_type+" · "+job.status+" · attempts "+job.attempts;box.append(row);}
+ }catch(e){box.textContent="Không tải được tác vụ: "+e.message;}
+}
+async function loadAudit(){
+ const box=document.getElementById("audit-list");box.textContent="Đang tải…";
+ try{const data=await adminGet("/api/v1/admin/audit");box.textContent=JSON.stringify(data,null,2);}
+ catch(e){box.textContent="Không tải được audit log: "+e.message;}
+}
+document.getElementById("load-analytics").addEventListener("click",loadAnalytics);
+document.getElementById("load-jobs").addEventListener("click",loadJobs);
+document.getElementById("load-audit").addEventListener("click",loadAudit);
