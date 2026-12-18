@@ -130,7 +130,7 @@ async def meta_oauth_callback(request: Request, db: Session = Depends(get_db)):
                     asset_type=AssetType.PAGE, is_enabled=False, permission_snapshot={})
                 db.add(page_asset)
             page_asset.name = page.get("name", "Facebook Page")
-            page_asset.permission_snapshot = {"granted_scopes": permissions, "tasks": tasks, "source": "oauth"}
+            page_asset.permission_snapshot = {"granted_scopes": permissions, "tasks": tasks, "source": "oauth", "connected_user_id": me["id"]}
             page_token = db.scalar(select(MetaToken).where(MetaToken.asset_external_id == page["id"]))
             if page_token is None:
                 page_token = MetaToken(asset_external_id=page["id"], token_ciphertext=encrypt_token(page["access_token"]),
