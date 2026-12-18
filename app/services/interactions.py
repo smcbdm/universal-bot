@@ -40,7 +40,8 @@ async def create_page_comment(db: Session, *, source_asset_id: int, target_asset
     target_token = db.scalar(select(MetaToken).where(MetaToken.asset_external_id == target.external_id))
     if not source_token or source_token.token_type != "page" or not target_token or target_token.token_type != "page":
         raise InteractionBlocked("page_token_missing")
-    if "pages_manage_engagement" not in set(source_token.granted_scopes or []):
+    if ("pages_manage_engagement" not in set(source_token.granted_scopes or []) or
+        "pages_manage_engagement" not in set(target_token.granted_scopes or [])):
         raise InteractionBlocked("pages_manage_engagement_missing")
     if "MODERATE" not in set(target_token.page_tasks or []):
         raise InteractionBlocked("target_page_moderate_task_missing")
