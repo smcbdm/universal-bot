@@ -15,7 +15,7 @@ class PublicationBlocked(RuntimeError):
 class PublicationUncertain(RuntimeError):
     pass
 
-async def publish_approved_text_post(db: Session, *, asset_id: int, content_id: int) -> Publication:
+async def publish_approved_post(db: Session, *, asset_id: int, content_id: int) -> Publication:
     settings = get_settings()
     control = db.get(SystemControl, 1)
     if (not settings.global_automation_enabled or not settings.publishing_enabled or
