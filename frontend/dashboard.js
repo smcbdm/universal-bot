@@ -22,6 +22,7 @@ async function loadAssets(){
    document.getElementById("ai-provider-status").textContent=status.ai_provider_configured?"PROVIDER ĐÃ CẤU HÌNH":"CHƯA CẤU HÌNH";
    document.getElementById("publishing-status").textContent=status.publishing_enabled?"READY":"LOCKED";
    document.getElementById("publishing-detail").textContent=status.publishing_enabled?"ĐÃ BẬT":"CHƯA BẬT";
+   document.getElementById("worker-status").textContent=status.worker_alive?"ONLINE":"OFFLINE";
   }
  }catch(e){adminKey="";state.textContent="Không xác thực được hoặc API chưa sẵn sàng.";list.textContent="";throw e;}
 }
