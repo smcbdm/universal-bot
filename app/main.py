@@ -297,6 +297,27 @@ async def check_meta_asset(asset_id: int, db: Session = Depends(get_db)):
     except (RuntimeError, MetaOAuthError):
         return {"asset_id": asset.id, "connected": False, "reason": "token_invalid_or_unavailable"}
 
+@app.post("/api/v1/admin/meta/subscribe-user-feed", dependencies=[Depends(require_admin)])
+async def subscribe_user_feed_webhook():
+    if not settings.meta_app_id or not settings.meta_app_secret or not settings.meta_webhook_callback_url:
+        raise HTTPException(status_code=503, detail="Meta App ID, App Secret and Webhook callback URL are required.")
+    if not settings.meta_webhook_callback_url.startswith("https://"):
+        raise HTTPException(status_code=422, detail="Meta Webhook callback URL must use HTTPS.")
+    if not settings.meta_webhook_verify_token:
+        raise HTTPException(status_code=503, detail="Meta Webhook verify token is not configured.")
+    app_access_token = f"{settings.meta_app_id}|{settings.meta_app_secret}"
+    try:
+        result = await MetaGraphClient(app_access_token).post(
+            f"{settings.meta_app_id}/subscriptions",
+            {"object": "user", "callback_url": settings.meta_webhook_callback_url,
+             "fields": "feed", "verify_token": settings.meta_webhook_verify_token,
+             "include_values": "true"})
+    except (RuntimeError, MetaAPIError):
+        raise HTTPException(status_code=502, detail="Meta User feed Webhook subscription failed.")
+    return {"subscribed": bool(result.get("success")),
+            "object": "user", "fields": ["feed"],
+            "note": "The connected Profile must install/authorize the app and grant the relevant permission. App Review may be required in Live mode."}
+
 @app.post("/api/v1/admin/assets/{asset_id}/subscribe-feed-webhook", dependencies=[Depends(require_admin)])
 async def subscribe_page_feed_webhook(asset_id: int, db: Session = Depends(get_db)):
     asset = db.get(Asset, asset_id)
