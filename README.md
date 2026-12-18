@@ -50,6 +50,6 @@ API tự chạy Alembic migrations trước khi phục vụ request. Worker ch�
 
 ## Trạng thái
 
-Các module nền tảng, OAuth, quản lý Page, User/Page Webhooks, Research provider, AI draft provider, quyền media, hàng đợi, lịch đăng, Page publishing adapter, Page-to-Page comment adapter, Dashboard, analytics và emergency stop đã có mã nguồn ban đầu. CI đã chạy thành công ở bước compile Python, kiểm tra JavaScript, xác thực hai cấu hình Compose và chạy test suite. Các module chưa được nghiệm thu production; vẫn cần cấu hình dịch vụ ngoài, thử nghiệm với Meta App/Page thật, kiểm tra quyền và hoàn thiện các phần còn lại.
+Các module nền tảng, OAuth, quản lý Page, User/Page Webhooks, Research provider, AI draft provider, quyền media, hàng đợi, lịch đăng, Page publishing adapter, Page-to-Page comment adapter, Page Insights, Dashboard, analytics và emergency stop đã có mã nguồn ban đầu. CI đã chạy thành công ở bước compile Python, kiểm tra JavaScript, xác thực hai cấu hình Compose và chạy test suite. Các module chưa được nghiệm thu production; vẫn cần cấu hình dịch vụ ngoài, thử nghiệm với Meta App/Page thật, kiểm tra quyền và hoàn thiện các phần còn lại.
 
 Mặc định automation và publishing đều tắt. Không đưa App Secret, access token, API key hoặc file `.env` lên Git.
