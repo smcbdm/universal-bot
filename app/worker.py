@@ -7,6 +7,7 @@ from app.database import SessionLocal
 from app.models import Job, JobStatus, ContentItem, SourceRecord, MediaRights
 from app.queue import redis_client, ensure_consumer_group, STREAM, GROUP
 from app.search_provider import SearXNGProvider, SearchProviderError
+from app.services.publisher import publish_approved_text_post, PublicationBlocked, PublicationUncertain
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("universal_bot.worker")
@@ -40,6 +41,20 @@ async def process_job(job_id: int, job_type: str) -> None:
                     item.status = "ready_for_review"
                     job.status = JobStatus.SUCCEEDED
                     job.last_error_code = ""
+        elif job_type == "publish.content":
+            try:
+                publication = await publish_approved_text_post(db,
+                    asset_id=int(job.payload["asset_id"]), content_id=int(job.payload["content_id"]))
+                job.status = JobStatus.SUCCEEDED
+                job.last_error_code = ""
+                job.payload = {**job.payload, "publication_id": publication.id,
+                               "platform_post_id": publication.platform_post_id}
+            except PublicationBlocked as exc:
+                job.status = JobStatus.BLOCKED
+                job.last_error_code = str(exc)[:64]
+            except PublicationUncertain as exc:
+                job.status = JobStatus.FAILED
+                job.last_error_code = str(exc)[:64]
         elif job_type == "research.request":
             query = str(job.payload.get("query", "")).strip()
             try:
