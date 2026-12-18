@@ -69,6 +69,7 @@ class JobInput(BaseModel):
     job_type: str
     payload: dict = Field(default_factory=dict)
     idempotency_key: str = Field(min_length=8, max_length=128)
+    scheduled_for: datetime | None = None
 
 @app.post("/api/v1/admin/meta/oauth/start", dependencies=[Depends(require_admin)])
 async def start_meta_oauth(db: Session = Depends(get_db)):
@@ -433,7 +434,7 @@ async def list_content(db: Session = Depends(get_db), limit: int = 50):
     limit = min(max(limit, 1), 100)
     rows = db.scalars(select(ContentItem).order_by(ContentItem.created_at.desc()).limit(limit)).all()
     return [{"id": x.id, "title": x.title, "status": x.status, "source_ids": x.source_ids,
-             "content_hash": x.content_hash, "created_at": x.created_at.isoformat()} for x in rows]
+             "content_hash": x.content_hash, "created_at": x.created_at.isoformat(), "scheduled_for": x.scheduled_for.isoformat() if x.scheduled_for else None} for x in rows]
 
 @app.post("/api/v1/admin/content", dependencies=[Depends(require_admin)], status_code=201)
 async def create_draft(payload: DraftInput, db: Session = Depends(get_db)):
@@ -509,13 +510,21 @@ async def create_job(payload: JobInput, db: Session = Depends(get_db)):
             validation_content_id = 0
         if validation_content_id <= 0 or not db.get(ContentItem, validation_content_id):
             raise HTTPException(status_code=422, detail="Content validation jobs require an existing content_id.")
+    if payload.scheduled_for is not None:
+        if payload.job_type != "publish.content":
+            raise HTTPException(status_code=422, detail="Only publishing jobs can be scheduled.")
+        if payload.scheduled_for.tzinfo is None:
+            raise HTTPException(status_code=422, detail="scheduled_for must include a timezone.")
+    scheduled_future = bool(payload.scheduled_for and payload.scheduled_for > datetime.now(timezone.utc))
     existing = db.scalar(select(Job).where(Job.idempotency_key == payload.idempotency_key))
     if existing:
         if existing.job_type != payload.job_type or existing.payload != payload.payload:
             raise HTTPException(status_code=409, detail="Idempotency key is already used for a different task.")
         return {"id": existing.id, "status": existing.status.value, "duplicate": True}
     row = Job(job_type=payload.job_type, payload=payload.payload,
-              idempotency_key=payload.idempotency_key, status=JobStatus.QUEUED)
+              idempotency_key=payload.idempotency_key,
+              status=JobStatus.PENDING if scheduled_future else JobStatus.QUEUED,
+              scheduled_for=payload.scheduled_for)
     db.add(row)
     try:
         db.commit()
@@ -526,14 +535,15 @@ async def create_job(payload: JobInput, db: Session = Depends(get_db)):
             return {"id": existing.id, "status": existing.status.value, "duplicate": True}
         raise HTTPException(status_code=409, detail="Could not create job.")
     db.refresh(row)
-    try:
-        await enqueue_job(row.id, row.job_type)
-    except Exception as exc:
-        row.status = JobStatus.RETRY_WAIT
-        row.last_error_code = "queue_unavailable"
-        db.commit()
-        raise HTTPException(status_code=503, detail="Job saved but queue is unavailable; retry dispatch from operations.") from exc
-    return {"id": row.id, "status": row.status.value, "duplicate": False}
+    if not scheduled_future:
+        try:
+            await enqueue_job(row.id, row.job_type)
+        except Exception as exc:
+            row.status = JobStatus.RETRY_WAIT
+            row.last_error_code = "queue_unavailable"
+            db.commit()
+            raise HTTPException(status_code=503, detail="Job saved but queue is unavailable; retry dispatch from operations.") from exc
+    return {"id": row.id, "status": row.status.value, "scheduled_for": row.scheduled_for.isoformat() if row.scheduled_for else None, "duplicate": False}
 
 @app.post("/api/v1/admin/content/{content_id}/approve", dependencies=[Depends(require_admin)])
 async def approve_content(content_id: int, db: Session = Depends(get_db)):
