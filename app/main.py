@@ -21,7 +21,7 @@ from app.meta_oauth import authorization_url, exchange_code, discover_account, M
 from app.token_vault import encrypt_token, decrypt_token
 from app.queue import enqueue_job, redis_client
 from app.meta_oauth import graph_get
-from app.meta_client import MetaGraphClient, MetaAPIError
+from app.meta_client import MetaGraphClient, MetaAPIError, MetaTransportError
 
 settings = get_settings()
 app = FastAPI(title=settings.app_name, version="0.3.0")
@@ -354,7 +354,7 @@ async def get_page_insights(asset_id: int, period: str = "day", db: Session = De
             f"{asset.external_id}/insights",
             {"metric": "page_post_engagements,page_impressions",
              "period": period, "since": int(since.timestamp()), "until": int(until.timestamp())})
-    except (RuntimeError, MetaAPIError):
+    except (RuntimeError, MetaAPIError, MetaTransportError):
         raise HTTPException(status_code=502, detail="Meta Page Insights request failed.")
     db.add(AuditLog(actor="admin", action="page.insights.read", resource_type="page",
         resource_id=asset.external_id, outcome="success", details={"period": period}))
