@@ -14,14 +14,16 @@ Tài liệu này lưu các giai đoạn và quyết định triển khai đã đ
 ## Thiết kế đã thống nhất
 
 - Sản phẩm: bot đa năng, phục vụ quy mô cá nhân với một người quản trị.
-- Kênh nhắn tin: Facebook Messenger và Instagram Direct. Trong thiết kế này, “Message” được xác định là Facebook Messenger, không phải Apple Messages.
+- Kênh: Facebook בלבד thông qua Meta Platform. Một tài khoản Facebook chính kết nối OAuth để quản lý nhiều Facebook Page. Page là đối tượng trực tiếp nhận sự kiện và thực hiện hành động; tài khoản Facebook cá nhân không phải hộp thư bot.
+- Phạm vi mỗi Page: Messenger, bình luận, bài viết và các thao tác quản trị Page mà API Meta công khai, tài khoản được cấp quyền và Meta phê duyệt. Không đồng nghĩa với toàn bộ chức năng trong giao diện Facebook.
+- Không tự động hóa inbox cá nhân, không dùng mật khẩu Facebook, scraping hoặc private API.
 - Hạ tầng: cloud riêng.
 - AI: mô hình hybrid, kết hợp API AI bên ngoài và mô hình AI cục bộ.
 - Công nghệ nền tảng đã chọn: Node.js, TypeScript, NestJS 12, PostgreSQL + pgvector, Redis + BullMQ, Docker. Dashboard dự kiến dùng HTML/CSS/JS hoặc React; lựa chọn triển khai cụ thể cần được chốt khi bước vào phần dashboard.
 - Kiến trúc: Channel Gateway; backend modules gồm Authentication, Conversation, AI Orchestrator, Workflow Engine, Memory Manager, Tool Manager, Notification và Audit/Security; lớp Cloud AI và Local AI; PostgreSQL và Redis.
 - Luồng xử lý AI đi qua AI Orchestrator; không để hai mô hình tự trả lời song song. Rule Engine được ưu tiên đối với các quy tắc bắt buộc.
 - Tool actions phải có phân quyền và audit; tác vụ nhạy cảm cần xác nhận.
-- Không tự động hợp nhất danh tính Messenger và Instagram nếu chưa có xác minh hoặc sự đồng ý phù hợp.
+- Dữ liệu, token, cấu hình, workflow và lịch sử được cô lập theo Page; không tự động hợp nhất danh tính người dùng giữa các Page.
 
 ## Các giai đoạn còn trong kế hoạch
 
@@ -74,27 +76,21 @@ Phạm vi đã thống nhất:
 
 Chi tiết định dạng workflow, giao diện cấu hình và tiêu chí nghiệm thu cần được chốt trước khi triển khai.
 
-### Giai đoạn 4 — Facebook Messenger
+### Giai đoạn 4 — Facebook Page Platform
 
 Phạm vi đã thống nhất:
-- Tích hợp Facebook Messenger thông qua nền tảng Meta.
-- Thiết lập Meta App và webhook.
-- Xử lý quyền truy cập, token và luồng gửi/nhận tin nhắn.
-- Kết nối kênh Messenger với Conversation, AI Orchestrator và Workflow Engine.
+- Meta OAuth: kết nối một tài khoản Facebook chính, lấy danh sách Page, kiểm tra Page tasks và quản lý vòng đời token.
+- Multi-Page Registry: kết nối, đồng bộ, tạm ngưng và gỡ Page; lưu quyền và webhook riêng từng Page.
+- Webhook Gateway: xác minh, tiếp nhận, chống trùng lặp và đưa sự kiện vào hàng đợi.
+- Messenger: nhận, phân loại, quản lý và phản hồi hội thoại Page.
+- Bình luận: đọc, phản hồi, ẩn hoặc xóa khi endpoint và quyền cho phép.
+- Bài viết: đọc, tạo, cập nhật, xóa và quản lý lịch đăng nếu API hỗ trợ.
+- Quản trị Page: thông tin, trạng thái và tác vụ quản trị có endpoint công khai; không giả định mọi chức năng trên giao diện Facebook đều có API.
+- Cô lập dữ liệu, token, cấu hình và lịch sử theo Page; tích hợp với AI, workflow, audit và dashboard.
 
-Các quyền, cấu hình Meta và điều kiện triển khai thực tế phải được kiểm tra theo tài liệu hiện hành khi thực hiện giai đoạn này.
+Các quyền dự kiến tùy use case: pages_show_list, pages_manage_metadata, pages_read_engagement, pages_read_user_content, pages_messaging, pages_manage_posts, pages_manage_engagement. Page access token phải do người có Page task phù hợp cấp. App Review/Advanced Access có thể cần thiết. Tất cả hành động phải tuân thủ chính sách Meta, giới hạn API và điều kiện nhắn tin tại thời điểm triển khai.
 
-### Giai đoạn 5 — Instagram Direct
-
-Phạm vi đã thống nhất:
-- Tích hợp Instagram Messaging API.
-- Kết nối tài khoản Instagram Professional theo yêu cầu của nền tảng.
-- Đồng bộ luồng hội thoại với hệ thống backend.
-- Kết nối với AI Orchestrator và Workflow Engine.
-
-Điều kiện tài khoản, quyền API và giới hạn nền tảng phải được xác minh trước khi triển khai.
-
-### Giai đoạn 6 — Hoàn thiện và vận hành
+### Giai đoạn 5 — Hoàn thiện và vận hành
 
 Phạm vi đã nêu trong kế hoạch:
 - Hoàn thiện Dashboard quản trị.
