@@ -1,0 +1,92 @@
+import enum
+from datetime import datetime, timezone
+from sqlalchemy import String, Text, DateTime, Boolean, ForeignKey, JSON, Enum, Index
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+from app.database import Base
+
+def utcnow():
+    return datetime.now(timezone.utc)
+
+class AssetType(str, enum.Enum):
+    PROFILE = "profile"
+    PAGE = "page"
+
+class JobStatus(str, enum.Enum):
+    PENDING = "pending"
+    VALIDATING = "validating"
+    QUEUED = "queued"
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
+    RETRY_WAIT = "retry_wait"
+    FAILED = "failed"
+    BLOCKED = "blocked"
+
+class Asset(Base):
+    __tablename__ = "assets"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    external_id: Mapped[str] = mapped_column(String(128), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(255))
+    asset_type: Mapped[AssetType] = mapped_column(Enum(AssetType))
+    is_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    permission_snapshot: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+class SourceRecord(Base):
+    __tablename__ = "sources"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    url: Mapped[str] = mapped_column(Text)
+    canonical_url: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
+    title: Mapped[str] = mapped_column(String(500), default="")
+    publisher: Mapped[str] = mapped_column(String(255), default="")
+    author: Mapped[str] = mapped_column(String(255), default="")
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    accessed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    verification: Mapped[dict] = mapped_column(JSON, default=dict)
+
+class ContentItem(Base):
+    __tablename__ = "content_items"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(500), default="")
+    body: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(32), default="draft", index=True)
+    source_ids: Mapped[list] = mapped_column(JSON, default=list)
+    content_hash: Mapped[str] = mapped_column(String(64), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+class MediaRights(Base):
+    __tablename__ = "media_rights"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    media_url: Mapped[str] = mapped_column(Text)
+    creator: Mapped[str] = mapped_column(String(255), default="")
+    rights_holder: Mapped[str] = mapped_column(String(255), default="")
+    license_name: Mapped[str] = mapped_column(String(255), default="")
+    license_url: Mapped[str] = mapped_column(Text, default="")
+    attribution_required: Mapped[bool] = mapped_column(Boolean, default=True)
+    permission_evidence: Mapped[str] = mapped_column(Text, default="")
+    approved_for_publication: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+class Job(Base):
+    __tablename__ = "jobs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job_type: Mapped[str] = mapped_column(String(64), index=True)
+    status: Mapped[JobStatus] = mapped_column(Enum(JobStatus), default=JobStatus.PENDING, index=True)
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    idempotency_key: Mapped[str] = mapped_column(String(128), unique=True)
+    attempts: Mapped[int] = mapped_column(default=0)
+    last_error_code: Mapped[str] = mapped_column(String(64), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    actor: Mapped[str] = mapped_column(String(128))
+    action: Mapped[str] = mapped_column(String(128), index=True)
+    resource_type: Mapped[str] = mapped_column(String(64))
+    resource_id: Mapped[str] = mapped_column(String(128), default="")
+    outcome: Mapped[str] = mapped_column(String(32))
+    details: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+Index("ix_jobs_type_status_created", Job.job_type, Job.status, Job.created_at)
